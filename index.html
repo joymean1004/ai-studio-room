@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI STUDIO 작업실</title>
+<meta name="claude:search" content="픽셀 아트 농장 게임 느낌의 AI 작업실 화면. 다섯 명의 AI 직원 캐릭터가 사무실에서 회의하고 토론하며 사업 발굴 7단계를 진행하는 모습을 실시간으로 보여준다. 회의록, 업무 보드, 근거 창고, 승인함, 아이디어 창고가 있고 무료 AI API 키를 넣어 실제로 동작시킬 수 있다. 다크 모드와 라이트 모드, 모바일 반응형을 지원한다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* VOICE: 아늑한 농장 마을의 작업실. 따뜻하고 장난스럽지만 업무 정보는 또렷하게.
+   IDEA: 나무 액자 속 양피지 UI + 픽셀 사무실(게임 화면)이 곧 관제 대시보드.
+   PICTURE: 캔버스로 그린 픽셀 사무실, AI 직원 5명이 걷고 회의하고 말풍선을 띄운다.
+   COLOUR/TYPE: 낮=풀밭 초록·나무 갈색·양피지, 밤=남색 하늘·짙은 나무·등불 노랑. 제목 Galmuri(한글 픽셀), 본문 Pretendard.
+   LAYOUT: PC는 왼쪽 작업실+파이프라인+탭, 오른쪽 회의실. 모바일은 위 작업실, 아래 고정 탭바. */
+:root{
+  --grass:#7FB24E;--grass2:#74A646;--wood:#8A5A2B;--wood-d:#5C3A1A;--wood-l:#B98247;
+  --paper:#FCEFCF;--paper2:#F3DCA6;--paper3:#EBCF91;--ink:#3A2212;--ink2:#6B4A2E;
+  --accent:#2E7A31;--on-accent:#fff;--danger:#B3261E;--line:#D2AE70;--focus:#1565C0;
+  --e-inf:#7A7A7A;--e-obs:#2F6FCB;--e-beh:#C2621B;--e-paid:#2E7A31;
+  --shadow:rgba(60,30,10,.25);
+  color-scheme:light;
+}
+:root[data-theme=dark]{
+  --grass:#1E3527;--grass2:#1A2F22;--wood:#4A3020;--wood-d:#24160D;--wood-l:#6E4B2E;
+  --paper:#2A2233;--paper2:#352B42;--paper3:#40344F;--ink:#F4E6CC;--ink2:#CDBB9E;
+  --accent:#F2C14E;--on-accent:#2A1A08;--danger:#FF8A80;--line:#4F4060;--focus:#8AB4F8;
+  --e-inf:#A9A9A9;--e-obs:#7FB0FF;--e-beh:#FFB070;--e-paid:#8FD694;
+  --shadow:rgba(0,0,0,.45);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background-color:var(--grass);background-image:repeating-conic-gradient(var(--grass2) 0 25%,transparent 0 50%);background-size:24px 24px;color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;min-height:100vh}
+.px{font-family:"Galmuri11","Galmuri9",ui-monospace,monospace;letter-spacing:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 공통 나무 액자 */
+.frame{background:var(--paper);border:3px solid var(--wood-d);border-radius:6px;box-shadow:inset 0 0 0 3px var(--wood-l),inset 0 0 0 6px var(--wood),0 4px 0 var(--wood-d),0 8px 14px var(--shadow);padding:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;padding:0 14px;background:var(--paper2);border:3px solid var(--wood-d);border-radius:4px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.14),inset 3px 3px 0 rgba(255,255,255,.35);cursor:pointer;font-family:"Galmuri11",monospace;font-size:14px;color:var(--ink);transition:transform .12s,background .15s;white-space:nowrap}
+.btn:hover{background:var(--paper3)}
+.btn:active{transform:translateY(2px)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.go{background:var(--accent);color:var(--on-accent)}
+.btn.go:hover{filter:brightness(1.08)}
+.btn.sm{min-height:36px;padding:0 10px;font-size:13px}
+.btn.ghost{background:transparent;box-shadow:none}
+.btn svg{width:16px;height:16px;flex:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border:2px solid currentColor;border-radius:3px;font-family:"Galmuri9",monospace;font-size:12px;line-height:1.5;white-space:nowrap}
+.field{display:grid;gap:6px;margin:0 0 12px}
+.field label{font-family:"Galmuri11",monospace;font-size:13px;color:var(--ink2)}
+.inp{width:100%;min-height:44px;padding:8px 10px;background:var(--paper);border:2px solid var(--wood);border-radius:4px;font-size:16px}
+textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
+.help{font-size:13px;color:var(--ink2);margin:0}
+</style>
+</head>
+<body data-tab="log">
+
+<style>
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:var(--wood);border-bottom:4px solid var(--wood-d);box-shadow:inset 0 -3px 0 var(--wood-l),0 4px 10px var(--shadow);color:#FCEFCF}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand svg{width:34px;height:34px;flex:none}
+.brand h1{margin:0;font-family:"Galmuri11",monospace;font-size:clamp(16px,2.2vw,22px);line-height:1.1;font-weight:700;text-shadow:2px 2px 0 var(--wood-d)}
+.brand small{display:block;font-family:"Galmuri9",monospace;font-size:12px;opacity:.85;font-weight:400}
+.clock{font-family:"Galmuri11",monospace;font-size:13px;background:var(--wood-d);padding:6px 10px;border-radius:4px;white-space:nowrap}
+.mode{font-family:"Galmuri9",monospace;font-size:12px;padding:4px 8px;border-radius:3px;background:#F2C14E;color:#2A1A08;white-space:nowrap}
+.mode.live{background:#8FD694}
+.top .btn{background:#F3DCA6;color:#3A2212}
+@media (max-width:760px){.top .lbl,.clock,.brand small{display:none}.top{gap:6px}.top .btn{padding:0 10px}.brand h1{white-space:nowrap;font-size:15px}}
+@media (max-width:480px){.mode{display:none}.brand svg{width:26px;height:26px}.brand{gap:6px}}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" id="logo"></svg>
+    <h1>AI STUDIO 작업실<small>1인 AI 사업 스튜디오</small></h1>
+  </div>
+  <span class="clock" id="clock">-</span>
+  <span class="mode" id="modeChip">데모 모드</span>
+  <button class="btn go" id="btnAuto" aria-label="자동 진행"><span class="ic" data-i="play"></span><span class="lbl">자동 진행</span></button>
+  <button class="btn" id="btnStep" aria-label="회의 한 번 진행"><span class="ic" data-i="step"></span><span class="lbl">한 번</span></button>
+  <button class="btn" id="btnTheme" aria-label="다크/라이트 모드 전환"><span class="ic" data-i="moon"></span></button>
+  <button class="btn" id="btnSet" aria-label="설정과 API 키"><span class="ic" data-i="gear"></span><span class="lbl">설정</span></button>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;max-width:1500px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) 28px}
+.left{display:grid;gap:18px;align-content:start}
+.scene-box{padding:10px}
+.scene{position:relative;aspect-ratio:16/9;border:3px solid var(--wood-d);border-radius:3px;overflow:hidden;background:#000}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+#ov{position:absolute;inset:0;pointer-events:none}
+.tag{position:absolute;transform:translate(-50%,0);pointer-events:auto;font-family:"Galmuri9",monospace;font-size:clamp(9px,1.05vw,12px);line-height:1.2;padding:2px 5px;border-radius:3px;background:rgba(30,18,8,.82);color:#FCEFCF;border:2px solid var(--c);cursor:pointer;white-space:nowrap;min-height:0}
+.tag:hover{background:rgba(30,18,8,.95)}
+.bub{position:absolute;transform:translate(-50%,-100%);max-width:min(46%,260px);font-family:"Galmuri11",monospace;font-size:clamp(10px,1.1vw,13px);line-height:1.35;padding:6px 8px;background:#FFFDF5;color:#2A1A08;border:2px solid #2A1A08;border-radius:4px;box-shadow:3px 3px 0 rgba(0,0,0,.25);opacity:0;transition:opacity .2s;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.bub::after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:6px solid transparent;border-top-color:#2A1A08}
+.bub.on{opacity:1}
+.bub.think{min-width:42px;text-align:center}
+.bub.alert{background:#F2C14E}
+.scene-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:10px;font-size:14px}
+.status{display:flex;align-items:center;gap:8px;font-family:"Galmuri11",monospace;font-size:13px;margin-right:auto}
+.dot{width:10px;height:10px;border-radius:2px;background:var(--e-inf);flex:none}
+.dot.run{background:#4CAF50;animation:blink 1s steps(2) infinite}.dot.wait{background:#F2C14E}.dot.err{background:var(--danger)}
+@keyframes blink{50%{opacity:.3}}
+.usage{font-family:"Galmuri9",monospace;font-size:12px;color:var(--ink2)}
+@media (max-width:1100px){.wrap{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.wrap{padding:10px 10px calc(84px + env(safe-area-inset-bottom));gap:12px}.frame{padding:10px}.scene-box{padding:6px}}
+</style>
+<main class="wrap">
+<div class="left">
+  <section class="frame scene-box" aria-label="AI 작업실 화면">
+    <div class="scene" id="scene"><canvas id="cv" width="320" height="180" aria-hidden="true"></canvas><div id="ov"></div></div>
+    <div class="scene-foot">
+      <div class="status" role="status" aria-live="polite"><span class="dot" id="stDot"></span><span id="stTxt">대기 중</span></div>
+      <span class="usage" id="usage"></span>
+    </div>
+  </section>
+
+<style>
+.pipe-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.pipe-h h2{margin:0 auto 0 0;font-family:"Galmuri11",monospace;font-size:17px}
+.pipe-h select{min-height:40px;max-width:220px}
+.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;list-style:none;margin:0;padding:0}
+.step{display:grid;justify-items:center;gap:4px;padding:8px 2px;border:2px dashed var(--line);border-radius:4px;text-align:center;font-family:"Galmuri9",monospace;font-size:11px;line-height:1.25;color:var(--ink2);background:transparent}
+.step svg{width:28px;height:28px}
+.step b{font-weight:400;display:block}
+.step.done{border-style:solid;border-color:var(--accent);color:var(--ink)}
+.step.now{border:3px solid var(--wood-d);background:var(--paper2);color:var(--ink);box-shadow:0 3px 0 var(--wood-d)}
+.step.now b{font-weight:700}
+.goal{margin:12px 0 0;font-size:14px;color:var(--ink2)}
+.goal strong{color:var(--ink)}
+@media (max-width:700px){.steps{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.step{flex:0 0 78px;scroll-snap-align:start}}
+</style>
+  <section class="frame" aria-labelledby="pipeTitle">
+    <div class="pipe-h">
+      <h2 id="pipeTitle">사업 발굴 파이프라인</h2>
+      <label class="sr" for="projSel">프로젝트 선택</label>
+      <select class="inp" id="projSel"></select>
+      <button class="btn sm go" id="btnScout" title="리아가 웹에서 새로운 변화를 찾고, 세오가 걸러서 새 프로젝트 후보를 승인함에 올려요"><span class="ic" data-i="search"></span>새 아이디어 찾기</button>
+      <button class="btn sm" id="btnNew"><span class="ic" data-i="plus"></span>새 프로젝트</button>
+    </div>
+    <ol class="steps" id="steps"></ol>
+    <p class="goal" id="goal"></p>
+  </section>
+
+<style>
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{position:relative;min-height:44px;padding:0 14px;border:3px solid var(--wood-d);border-bottom:0;border-radius:6px 6px 0 0;background:var(--paper3);font-family:"Galmuri11",monospace;font-size:14px;cursor:pointer;color:var(--ink)}
+.tab[aria-selected=true]{background:var(--paper);transform:translateY(3px)}
+.tab .cnt{display:inline-block;min-width:20px;margin-left:4px;padding:0 5px;border-radius:3px;background:var(--danger);color:#fff;font-size:11px;line-height:18px}
+.tab .cnt:empty{display:none}
+.tab.t-log{display:none}
+.panels{margin-top:-3px}
+.panel{display:none}.panel.on{display:block}
+.panel h3{margin:0 0 10px;font-family:"Galmuri11",monospace;font-size:16px}
+@media (max-width:1100px){
+  .tab.t-log{display:inline-block}
+  body:not([data-tab=log]) .logcol{display:none}
+  body[data-tab=log] .panels{display:none}
+  body[data-tab=log] .logcol{margin-top:-21px}
+}
+@media (max-width:600px){
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;gap:0;flex-wrap:nowrap;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--wood);border-top:4px solid var(--wood-d)}
+  .tab{flex:1;min-width:0;padding:0 2px;border:2px solid var(--wood-d);border-radius:4px;margin:0 2px;font-size:12px;transform:none!important}
+  .tab[aria-selected=true]{background:#F2C14E;color:#2A1A08}
+  .tab .cnt{position:absolute;top:-6px;right:-2px}
+  .panels{margin-top:0}
+  body[data-tab=log] .logcol{margin-top:0}
+}
+</style>
+  <div>
+    <nav class="tabs" role="tablist" aria-label="작업 패널">
+      <button class="tab t-log" role="tab" data-t="log" aria-selected="false">회의실</button>
+      <button class="tab" role="tab" data-t="tasks" aria-selected="false">업무 보드</button>
+      <button class="tab" role="tab" data-t="evi" aria-selected="false">근거 창고</button>
+      <button class="tab" role="tab" data-t="appr" aria-selected="false">승인함<span class="cnt" id="apprCnt"></span></button>
+      <button class="tab" role="tab" data-t="ideas" aria-selected="false">아이디어</button>
+    </nav>
+    <div class="frame panels">
+
+<style>
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.col{background:var(--paper2);border:2px solid var(--line);border-radius:4px;padding:8px;min-height:120px}
+.col h4{margin:0 0 8px;font-family:"Galmuri9",monospace;font-size:13px;color:var(--ink2)}
+.task{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;padding:8px;margin:0 0 6px;background:var(--paper);border:2px solid var(--wood);border-left:6px solid var(--c);border-radius:3px;cursor:pointer;font-size:14px;line-height:1.4;min-height:44px}
+.task:hover{background:var(--paper3)}
+.task small{display:block;font-family:"Galmuri9",monospace;font-size:11px;color:var(--ink2);margin-top:2px}
+.task .human{color:var(--danger)}
+.empty{padding:14px;text-align:center;color:var(--ink2);font-size:14px;border:2px dashed var(--line);border-radius:4px}
+@media (max-width:700px){.board{grid-template-columns:minmax(0,1fr)}}
+</style>
+      <div class="panel" id="p-tasks" role="tabpanel">
+        <h3>업무 보드 <span class="help" style="display:inline">· 카드를 누르면 상태가 바뀝니다</span></h3>
+        <div class="board" id="board"></div>
+      </div>
+
+<style>
+.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.lv{padding:8px;border:2px solid var(--c);border-radius:4px;background:var(--paper2)}
+.lv b{display:block;font-family:"Galmuri11",monospace;font-size:13px;color:var(--c)}
+.lv span{font-size:12px;color:var(--ink2);line-height:1.35;display:block}
+.lv em{font-style:normal;font-family:"Galmuri11",monospace;font-size:20px;color:var(--ink)}
+.ev{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;align-items:start;padding:10px 0;border-top:2px dashed var(--line)}
+.ev p{margin:0;font-size:15px}
+.ev a{color:var(--e-obs);overflow-wrap:anywhere;font-size:13px}
+.ev .id{font-family:"Galmuri11",monospace;font-size:13px}
+.evform{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:14px;padding-top:12px;border-top:3px solid var(--wood)}
+.evform .field{margin:0}
+@media (max-width:800px){.levels{grid-template-columns:repeat(2,minmax(0,1fr))}.evform{grid-template-columns:minmax(0,1fr)}}
+</style>
+      <div class="panel" id="p-evi" role="tabpanel">
+        <h3>근거 창고 (Evidence)</h3>
+        <p class="help" style="margin-bottom:10px">AI가 말한 내용과 AI끼리 토론한 결과는 근거로 치지 않습니다. 실제 자료나 사람들의 행동을 직접 확인한 것만 여기에 등록하세요. AI 직원들은 이 근거 번호(E1, E2…)를 보고 판단합니다.</p>
+        <div class="levels" id="levels"></div>
+        <div id="evList"></div>
+        <form class="evform" id="evForm">
+          <div class="field"><label for="evText">확인한 내용</label><input class="inp" id="evText" required placeholder="예: 카페 사장 카페에 '리뷰 답글 매일 1시간' 글 다수"></div>
+          <div class="field"><label for="evSrc">출처 (링크나 설명)</label><input class="inp" id="evSrc" placeholder="https://… 또는 '사장님 인터뷰'"></div>
+          <div class="field"><label for="evLv">근거 등급</label><select class="inp" id="evLv"><option value="OBSERVED">OBSERVED 관찰</option><option value="BEHAVIORAL">BEHAVIORAL 행동</option><option value="PAID">PAID 결제</option><option value="INFERRED">INFERRED 추론</option></select></div>
+          <button class="btn go" type="submit">근거 추가</button>
+        </form>
+      </div>
+
+<style>
+.ap{padding:12px;margin:0 0 10px;background:var(--paper2);border:3px solid var(--wood-d);border-radius:4px}
+.ap.done{opacity:.7;border-style:dashed}
+.ap h4{margin:0 0 6px;font-family:"Galmuri11",monospace;font-size:15px}
+.ap p{margin:0 0 8px;font-size:15px}
+.gate{font-size:13px;padding:8px;border-radius:3px;background:var(--paper);border:2px solid var(--line);margin:0 0 10px}
+.gate.warn{border-color:var(--danger)}
+.ap .row{display:flex;flex-wrap:wrap;gap:8px}
+.ap textarea{margin-bottom:8px}
+</style>
+      <div class="panel" id="p-appr" role="tabpanel">
+        <h3>승인함 · 대표님 결재가 필요한 일</h3>
+        <div id="apprList"></div>
+      </div>
+
+<style>
+.idea{padding:8px 0;border-top:2px dashed var(--line);font-size:14px}
+.idea b{font-family:"Galmuri11",monospace;font-size:13px;margin-right:6px}
+.ideabar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.ideabar .inp{flex:1 1 200px}
+</style>
+      <div class="panel" id="p-ideas" role="tabpanel">
+        <h3>Legacy 아이디어 창고 <span class="chip" id="ideaCnt">0개</span></h3>
+        <p class="help" style="margin-bottom:10px">기존 110개 아이디어는 출발점이 아니라 재료입니다. "해결책 실험실" 단계에서 빌더가 여기서 먼저 재사용할 아이디어를 찾습니다.</p>
+        <div class="ideabar"><label class="sr" for="ideaQ">아이디어 검색</label><input class="inp" id="ideaQ" placeholder="검색"><button class="btn sm" id="btnIdeaImp">붙여넣어 가져오기</button></div>
+        <div id="ideaImp" hidden>
+          <div class="field"><label for="ideaTxt">한 줄에 하나씩: 제목 - 설명 (엑셀에서 두 칸 복사해도 됩니다)</label><textarea class="inp" id="ideaTxt" placeholder="리뷰 답글 도우미 - 사장님 말투로 리뷰 답글 초안 작성&#10;예약 노쇼 알림 - 카톡으로 예약 전날 자동 알림"></textarea></div>
+          <div class="ideabar"><button class="btn go sm" id="btnIdeaAdd">가져오기</button><button class="btn sm" id="btnIdeaClr">전체 삭제</button></div>
+        </div>
+        <div id="ideaList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.logcol{display:flex;flex-direction:column;min-height:0;height:calc(100vh - 110px);position:sticky;top:90px}
+.logcol h2{margin:0 0 8px;font-family:"Galmuri11",monospace;font-size:17px;display:flex;align-items:center;gap:8px}
+.logfilter{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.logfilter .btn{flex:none}
+.logfilter .btn[aria-pressed=true]{background:var(--wood);color:#FCEFCF}
+#log{flex:1;overflow-y:auto;padding-right:4px;scroll-behavior:smooth}
+.msg{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:2px dashed var(--line)}
+.msg .av{width:40px;height:40px;border:2px solid var(--c);border-radius:4px;background:var(--paper2);image-rendering:pixelated}
+.msg .who{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-family:"Galmuri11",monospace;font-size:13px}
+.msg .who time{color:var(--ink2);font-size:11px;margin-left:auto}
+.msg .model{font-family:"Galmuri9",monospace;font-size:11px;color:var(--ink2)}
+.msg p{margin:4px 0 0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.st-agree{color:var(--accent)}.st-oppose{color:var(--danger)}.st-hold{color:var(--e-beh)}
+.claims{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px}
+.claims li{font-size:13px;padding:4px 6px;background:var(--paper2);border-left:4px solid var(--c);border-radius:2px;color:var(--ink2)}
+.claims li .chip{margin-right:4px;font-size:10px;padding:0 4px;border-width:1px}
+.sys{text-align:center;font-family:"Galmuri9",monospace;font-size:12px;color:var(--ink2);padding:8px 0;border-bottom:2px dashed var(--line)}
+.sys.err{color:var(--danger)}
+.msg.user{background:linear-gradient(90deg,transparent,var(--paper2))}
+.compose{display:flex;gap:8px;margin-top:10px}
+.compose .inp{flex:1}
+@media (max-width:1100px){.logcol{position:static;height:auto}#log{max-height:none;min-height:50vh}}
+@media (max-width:600px){.compose{position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));background:var(--paper);padding-top:8px}}
+</style>
+<aside class="frame logcol" aria-labelledby="logTitle">
+  <h2 id="logTitle"><span class="ic" data-i="chat"></span>회의실</h2>
+  <div class="logfilter" id="logFilter" role="group" aria-label="발언자 필터"></div>
+  <div id="log" aria-live="polite"></div>
+  <form class="compose" id="compose">
+    <label class="sr" for="ceoMsg">대표 지시 입력</label>
+    <input class="inp" id="ceoMsg" placeholder="대표 지시나 의견을 남기세요" autocomplete="off">
+    <button class="btn go" aria-label="보내기"><span class="ic" data-i="send"></span></button>
+  </form>
+</aside>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;z-index:60;display:none;align-items:flex-start;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 12px 20px;background:rgba(20,10,4,.6);overflow-y:auto}
+.modal.on{display:flex}
+.modal .frame{width:min(860px,100%);margin:auto 0}
+.mh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.mh h2{margin:0 auto 0 0;font-family:"Galmuri11",monospace;font-size:19px}
+.sec{margin:0 0 18px;padding:12px;border:2px solid var(--line);border-radius:4px;background:var(--paper2)}
+.sec>h3{margin:0 0 8px;font-family:"Galmuri11",monospace;font-size:15px}
+.prov{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px;margin:0 0 10px;background:var(--paper);border:2px solid var(--wood);border-radius:4px}
+.prov-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.prov-h b{font-family:"Galmuri11",monospace;font-size:15px;margin-right:auto}
+.prov .row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px}
+.prov .acts{display:flex;flex-wrap:wrap;gap:6px}
+.prov .note{font-size:13px;color:var(--ink2);margin:0}
+.light{width:12px;height:12px;border-radius:2px;background:var(--e-inf);border:2px solid var(--wood-d)}
+.light.ok{background:#4CAF50}.light.bad{background:var(--danger)}
+.keywrap{position:relative}
+.keywrap .inp{padding-right:52px}
+.keywrap button{position:absolute;right:2px;top:2px;bottom:2px;min-width:44px;border:0;background:transparent;cursor:pointer;color:var(--ink2);font-size:12px;font-family:"Galmuri9",monospace}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px}
+@media (max-width:600px){.prov .row{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="modal" id="mSet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="frame">
+    <div class="mh"><h2 id="setTitle">설정 · AI 직원 채용</h2><button class="btn" data-close aria-label="닫기"><span class="ic" data-i="x"></span></button></div>
+    <div class="sec">
+      <h3>1. 사용 모드</h3>
+      <label class="chk"><input type="checkbox" id="optDemo"> 데모 모드 (API 키 없이 샘플 대사로 화면만 체험)</label>
+      <p class="help">API 키를 하나라도 넣으면 자동으로 실제 모드로 바뀝니다. 키는 이 브라우저 안에만 저장되고, 각 AI 회사로만 직접 전송됩니다.</p>
+      <p class="help" id="envNote"></p>
+    </div>
+    <div class="sec">
+      <h3>2. API 키 넣기</h3>
+      <p class="help" style="margin-bottom:10px">추천 순서: Gemini → Groq → OpenRouter → Mistral. 두 곳 이상 넣으면 한 곳이 한도에 걸려도 다른 AI가 대신 일합니다.</p>
+      <div id="provList"></div>
+    </div>
+    <div class="sec">
+      <h3>3. 직원별 담당 AI</h3>
+      <p class="help" style="margin-bottom:10px">서로 다른 회사의 AI를 배정할수록 진짜 다른 관점으로 토론합니다.</p>
+      <div class="roles" id="roleList"></div>
+    </div>
+    <div class="sec">
+      <h3>4. 진행 방식</h3>
+      <div class="grid2">
+        <div class="field"><label for="optDelay">AI 호출 간격 (초)</label><input class="inp" type="number" id="optDelay" min="1" max="60"><p class="help">무료 한도 보호용. 3~6초 권장</p></div>
+        <div class="field"><label for="optMax">자동 진행 시 최대 회의 수</label><input class="inp" type="number" id="optMax" min="1" max="30"><p class="help">이만큼 회의하면 자동으로 멈춥니다</p></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="optOp"> 회의 끝마다 오퍼레이터가 회의록 정리 (호출 1회 추가)</label>
+      <label class="chk"><input type="checkbox" id="optProxy"> 프록시 모드 사용 (server.js로 실행했을 때만)</label>
+    </div>
+    <div class="sec">
+      <h3>5. 데이터</h3>
+      <div class="acts" style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn sm" id="btnReport">보고서 복사</button>
+        <button class="btn sm" id="btnBackup">백업 파일 저장</button>
+        <label class="btn sm" for="restoreFile">백업 불러오기</label><input type="file" id="restoreFile" accept=".json" class="sr">
+        <button class="btn sm" id="btnReset" style="color:var(--danger)">전체 초기화</button>
+      </div>
+      <p class="help" id="dataMsg" style="margin-top:8px"></p>
+    </div>
+    <div class="sec">
+      <h3>6. 휴대폰·클라우드 연동</h3>
+      <p class="help" style="margin-bottom:10px">회의 기록을 GitHub에 <b>비밀번호로 잠가서</b> 올려 두고, PC·휴대폰·클라우드 자동 회의가 같은 기록을 함께 씁니다. 비밀번호와 저장 열쇠는 이 브라우저에만 저장되고 GitHub에는 올라가지 않아요.</p>
+      <div class="grid2">
+        <div class="field"><label for="syRepo">GitHub 저장소 (아이디/저장소이름)</label><input class="inp" id="syRepo" placeholder="예: myid/ai-studio-room" autocomplete="off"></div>
+        <div class="field"><label for="syPass">기록 비밀번호</label><input class="inp" type="password" id="syPass" autocomplete="new-password" placeholder="클라우드에 등록한 것과 같은 비밀번호"></div>
+      </div>
+      <div class="field"><label for="syTok">저장 열쇠 (GitHub 토큰, 승인·회의 결과를 올릴 때 필요)</label><input class="inp" type="password" id="syTok" autocomplete="off" placeholder="github_pat_로 시작 (받아보기만 할 거면 비워도 돼요)"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn sm go" id="syPull">지금 받아오기</button><button class="btn sm" id="syPush">지금 올리기</button></div>
+      <p class="help" id="syMsg" style="margin-top:8px"></p>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mNew" role="dialog" aria-modal="true" aria-labelledby="newTitle">
+  <div class="frame" style="width:min(620px,100%)">
+    <div class="mh"><h2 id="newTitle">새 프로젝트</h2><button class="btn" data-close aria-label="닫기"><span class="ic" data-i="x"></span></button></div>
+    <form id="newForm">
+      <div class="field"><label for="npName">프로젝트 이름</label><input class="inp" id="npName" required placeholder="예: 소상공인 리뷰 관리"></div>
+      <div class="field"><label for="npSig">관찰할 분야나 변화 신호</label><textarea class="inp" id="npSig" placeholder="예: 소상공인들이 생성형 AI로 리뷰 답글과 홍보 문구를 쓰기 시작함. 아직 아이디어가 아니라 '변화'를 적어주세요."></textarea></div>
+      <div class="field"><label for="npCon">조건이나 제약 (선택)</label><input class="inp" id="npCon" placeholder="예: 혼자 운영 가능, 초기 비용 50만원 이하, 한국 시장"></div>
+      <button class="btn go" type="submit">작업실에 배정하기</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="mScout" role="dialog" aria-modal="true" aria-labelledby="scoutTitle">
+  <div class="frame" style="width:min(620px,100%)">
+    <div class="mh"><h2 id="scoutTitle">새 아이디어 찾기 (신호 탐색)</h2><button class="btn" data-close aria-label="닫기"><span class="ic" data-i="x"></span></button></div>
+    <form id="scoutForm">
+      <p class="help" style="margin-bottom:10px">리아가 웹에서 요즘 생긴 변화(새 기술, 규제, 가격, 사람들의 새로운 불편)를 찾고, 세오가 "일시적 유행인지, 진짜 변화인지" 걸러요. 괜찮은 것만 <b>승인함</b>에 "새 프로젝트 후보"로 올라오고, 대표님이 "이거 파보자"를 누르면 새 프로젝트가 만들어져요. 2~4분 걸려요.</p>
+      <div class="field"><label for="scFocus">관심 분야 (선택, 비워두면 넓게 찾아요)</label><input class="inp" id="scFocus" placeholder="예: 소상공인, 1인 가구, 반려동물, 교육, 시니어"></div>
+      <div class="field"><label for="scCons">대표님 조건</label><input class="inp" id="scCons" placeholder="예: 혼자 운영 가능, 초기 비용 작게, 한국 시장"></div>
+      <button class="btn go" type="submit">탐색 시작</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="mAgent" role="dialog" aria-modal="true" aria-labelledby="agTitle">
+  <div class="frame" style="width:min(520px,100%)">
+    <div class="mh"><h2 id="agTitle">직원</h2><button class="btn" data-close aria-label="닫기"><span class="ic" data-i="x"></span></button></div>
+    <div id="agBody"></div>
+  </div>
+</div>
+
+<script>
+{
+/* ============ 기본 데이터 ============ */
+const STAGES=[
+ {k:'SIGNAL & PATTERN',ko:'신호 관찰',goal:'AI·기술·시장·소비자 행동·규제·가격·새 업무방식의 변화를 관찰한다. 기술 자체가 아니라 그 변화로 사람들의 행동이 어떻게 바뀌고 어떤 새 불편이 생기는지 본다. 아직 해결책은 만들지 않는다.'},
+ {k:'PROBLEM DISCOVERY',ko:'문제 발견',goal:'실제 사람들이 겪는 문제를 조사한다. 누가, 어떤 상황에서, 실제로 하려는 일(JTBD), 무엇이 힘든지, 얼마나 자주, 지금은 어떻게 해결하는지, 엑셀·노트·카톡·수작업 같은 workaround, 시간·비용 지출 여부, 스스로 해결책까지 만든 Lead User를 찾는다.'},
+ {k:'OPPORTUNITY',ko:'기회 선별',goal:'여러 Evidence를 비교해 추적할 가치가 있는 문제만 Opportunity로 올린다. "불편하다"보다 "매주 세 시간씩 엑셀로 처리한다"가, 그보다 "이미 다른 서비스에 매달 돈을 낸다"가 강한 근거다.'},
+ {k:'SOLUTION / IDEA LAB',ko:'해결책 실험실',goal:'검증된 Opportunity 하나에 여러 해결책을 만들어 비교한다. 먼저 Legacy 아이디어 창고에서 이 문제를 풀 수 있는 아이디어를 찾아 재사용하거나 수정하고, 없으면 새로 만든다.'},
+ {k:'VALIDATION',ko:'시장 검증',goal:'가장 위험한 가정을 가장 싸고 빠르게 검증한다. 랜딩페이지, 클릭 목업, 수동 서비스, 고객 인터뷰, 사전등록, 가격 테스트, 작은 유료 파일럿 중 고른다.'},
+ {k:'BUSINESS CASE',ko:'사업성 판단',goal:'검증 결과로 지불 의사, 수익 모델, 고객 획득, 개발 난이도, 초기·운영 비용, 자동화 가능성, 경쟁, 플랫폼 의존, 개인정보, 저작권, 법률 위험, 장기 확장성을 보고 GO / HOLD / KILL을 판단한다.'},
+ {k:'BUILD / LAUNCH / LEARN',ko:'개발·출시·학습',goal:'GO가 나온 사업만 MVP를 만들어 출시하고, 사용자 행동과 매출을 다시 Evidence로 수집한다. 잘되면 확장하고 안되면 이전 단계로 돌아가 다시 검증한다.'}];
+
+const AGENTS=[
+ {id:'orchestrator',ko:'오케스트레이터',nick:'오비서',role:'회사 전체를 관리하는 PM이자 대표 비서. 지금 단계를 판단하고, 다른 직원에게 일을 배정하고, 근거를 비교해 다음 행동을 결정한다.',c:'#8E5BD6',hair:'#4B2380',shirt:'#8E5BD6',pants:'#3B2A55'},
+ {id:'researcher',ko:'리서처',nick:'리아',role:'시장과 사용자를 조사한다. 직접 인터넷을 볼 수 없으므로, 무엇을 어디서 확인해야 하는지 구체적인 조사 요청을 만들고 가설을 정리한다.',c:'#3E9A4F',hair:'#7A4B22',shirt:'#3E9A4F',pants:'#2E4A2E'},
+ {id:'strategist',ko:'전략가',nick:'세오',role:'Evidence를 보고 이것이 진짜 사업기회인지 판단한다. 근거가 부족하면 다른 직원이 좋다고 해도 반드시 반대한다.',c:'#2F6FCB',hair:'#1E1E2A',shirt:'#2F6FCB',pants:'#22324F',glasses:1},
+ {id:'builder',ko:'빌더',nick:'하나',role:'해결책, 검증 실험, MVP를 설계하고 만든다. 가장 싸고 빠른 방법을 먼저 제안한다.',c:'#E07B2A',hair:'#F2C230',shirt:'#E07B2A',pants:'#4A3A2A',hat:1},
+ {id:'operator',ko:'오퍼레이터',nick:'노아',role:'회의록, 업무 보드, 기록, 출시 후 운영과 자동화를 담당한다.',c:'#1F9C9C',hair:'#B5562B',shirt:'#1F9C9C',pants:'#20403F'}];
+const AG=Object.fromEntries(AGENTS.map(a=>[a.id,a]));
+
+const PROVIDERS={
+ gemini:{name:'Google Gemini',type:'gemini',base:'https://generativelanguage.googleapis.com/v1beta',models:['gemini-3.5-flash','gemini-flash-latest','gemini-3.5-flash-lite','gemini-flash-lite-latest'],def:'gemini-3.5-flash',key:'https://aistudio.google.com/app/apikey',note:'카드 등록 없이 무료. 한도는 모델별로 다르고 AI Studio에서 확인. 무료 사용분은 구글 품질 개선에 쓰일 수 있음.'},
+ groq:{name:'Groq',type:'openai',base:'https://api.groq.com/openai/v1',models:['openai/gpt-oss-120b','llama-3.3-70b-versatile','openai/gpt-oss-20b','llama-3.1-8b-instant'],def:'openai/gpt-oss-120b',key:'https://console.groq.com/keys',note:'카드 없이 무료. 매우 빠름. 분당·하루 요청 수 제한이 있음.'},
+ openrouter:{name:'OpenRouter',type:'openai',base:'https://openrouter.ai/api/v1',models:['meta/muse-ember-1.1:free','openrouter/free'],def:'meta/muse-ember-1.1:free',key:'https://openrouter.ai/settings/keys',note:'기본 모델은 메타 Muse Ember 1.1 무료 버전이에요. 붐비거나 없어지면 openrouter/free(무료 모델 중 하나를 자동 선택)로 넘어가요. 무료 모델은 하루 요청 수가 적고(대략 50회), 일부는 입력 내용을 기록해요.'},
+ mistral:{name:'Mistral',type:'openai',base:'https://api.mistral.ai/v1',models:['mistral-small-latest','mistral-medium-latest','open-mistral-nemo'],def:'mistral-small-latest',key:'https://console.mistral.ai/api-keys',note:'무료 Experiment 플랜: 휴대폰 인증 필요, 카드 불필요. 요청이 모델 학습에 쓰일 수 있음.'},
+ cerebras:{name:'Cerebras (선택)',type:'openai',base:'https://api.cerebras.ai/v1',models:['gpt-oss-120b'],def:'gpt-oss-120b',key:'https://cloud.cerebras.ai',note:'체험 크레딧 방식으로 바뀌는 중이라 기간·카드 조건을 가입 화면에서 확인하세요. 없어도 됩니다.'}};
+// 내 PC에 로그인된 구독 AI (start 파일로 실행했을 때만). API 키 없이 구독 한도 안에서 동작
+PROVIDERS.claude={name:'Claude (내 구독)',type:'local',search:true,models:['sonnet','opus','haiku'],def:'sonnet',key:'https://claude.ai',note:'API 키가 필요 없어요. 이 PC에 로그인된 Claude Pro 구독으로 동작하고, 웹 검색을 할 수 있어요. start-windows.bat으로 실행했을 때만 쓸 수 있어요. 구독 사용량 한도를 나눠 쓰니 하루 최대 호출 수를 정해 두세요.'};
+PROVIDERS.codex={name:'GPT (내 ChatGPT 구독)',type:'local',models:[''],def:'',key:'https://chatgpt.com',note:'API 키가 필요 없어요. 이 PC의 Codex에 로그인된 ChatGPT 구독으로 동작해요. 모델 칸을 비워 두면 Codex 기본 모델을 써요. start-windows.bat으로 실행했을 때만 쓸 수 있어요.'};
+const isLocal=pid=>PROVIDERS[pid]&&PROVIDERS[pid].type==='local';
+// 무료 API끼리만 서로 대신함. 구독 AI는 배정된 직원만 써서 구독 한도를 아낌
+const FALLBACK=['gemini','groq','openrouter','mistral','cerebras'];
+const LV={INFERRED:{ko:'추론',c:'var(--e-inf)',d:'AI가 추론한 것. 시장 근거로 쓰지 않음'},OBSERVED:{ko:'관찰',c:'var(--e-obs)',d:'실제 외부 자료·사용자 사례에서 확인'},BEHAVIORAL:{ko:'행동',c:'var(--e-beh)',d:'workaround 제작, 반복 행동 등 실제 행동'},PAID:{ko:'결제',c:'var(--e-paid)',d:'실제로 돈이 움직인 경우'}};
+const STANCE={agree:'찬성',oppose:'반대',hold:'보류'};
+
+/* ============ 상태 ============ */
+const KEY='aistudio.farm.v1';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+function newProject(name,signal,cons){return {id:uid(),name,signal:signal||'',cons:cons||'',stage:0,stageRound:0,round:0,status:'idle',created:Date.now(),log:[],tasks:[],evidence:[],approvals:[]}}
+function provDefault(k){return {key:'',model:PROVIDERS[k].def,ok:null,on:true,cap:40}}
+function defaults(){
+  const p=newProject('소상공인 리뷰 관리','동네 가게 사장님들이 생성형 AI로 리뷰 답글과 홍보 문구를 쓰기 시작함','혼자 운영 가능, 초기 비용 작게, 한국 시장');
+  return {v:1,theme:null,active:p.id,projects:[p],ideas:[],usage:{date:today(),n:{}},scout:{inbox:[],seen:[],focus:'',cons:'혼자 운영 가능, 초기 비용 작게, 한국 시장'},
+    settings:{demo:true,useProxy:false,delay:4,maxRounds:6,operator:true,
+      providers:Object.fromEntries(Object.keys(PROVIDERS).map(k=>[k,provDefault(k)])),
+      roles:{orchestrator:'gemini',researcher:'claude',strategist:'codex',builder:'gemini',operator:'openrouter'}}};
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!S.projects||!S.projects.length)S=defaults();
+{const d=defaults();S.settings=Object.assign(d.settings,S.settings||{});for(const k in PROVIDERS)S.settings.providers[k]=Object.assign(provDefault(k),S.settings.providers[k]||{});S.settings.roles=Object.assign(d.settings.roles,S.settings.roles||{});S.ideas=S.ideas||[];S.usage=S.usage||{date:today(),n:{}};
+  S.scout=Object.assign({inbox:[],seen:[],focus:'',cons:'혼자 운영 가능, 초기 비용 작게, 한국 시장'},S.scout||{});
+  // 기본 모델 변경(v2): 예전 기본값을 쓰고 있으면 새 기본값으로 올림. 직접 고른 모델은 유지
+  if((S.settings._modelVer||0)<2){const g=S.settings.providers.gemini;if(!g.model||/lite|^gemini-flash-latest$|2\.[05]/.test(g.model))g.model=PROVIDERS.gemini.def;S.settings._modelVer=2}
+  // v3: 리아=Claude 구독, 세오=GPT 구독 (예전 기본 배정 그대로일 때만 바꿈)
+  if(S.settings._modelVer<3){const r=S.settings.roles;if(r.researcher==='groq')r.researcher='claude';if(r.strategist==='mistral')r.strategist='codex';S.settings._modelVer=3}
+  // v4: OpenRouter 기본 모델을 메타 Muse 무료 버전으로
+  if(S.settings._modelVer<4){const o=S.settings.providers.openrouter;if(!o.model||o.model==='openrouter/free')o.model=PROVIDERS.openrouter.def;S.settings._modelVer=4}
+  // v5: 노아=메타 Muse(OpenRouter), 하나=Gemini (예전 기본 배정 그대로일 때만)
+  if(S.settings._modelVer<5){const r=S.settings.roles;if(r.builder==='openrouter')r.builder='gemini';if(r.operator==='groq')r.operator='openrouter';S.settings._modelVer=5}}
+function save(push){try{if(push!==false){S.upd=Date.now();const a=S.projects.find(p=>p.id===S.active);if(a)a.upd=S.upd}localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(push!==false)try{syQueue()}catch(e){}}
+const proj=()=>S.projects.find(p=>p.id===S.active)||S.projects[0];
+let localOK={};// 서버가 알려준 구독 AI 상태 {claude:{ready,note},codex:{...}}
+const hasKey=pid=>{const c=S.settings.providers[pid];if(!c)return false;if(isLocal(pid))return !!(c.on&&localOK[pid]&&localOK[pid].ready);return !!c.key.trim()};
+const anyKey=()=>Object.keys(PROVIDERS).some(hasKey);
+const isDemo=()=>S.settings.demo||!anyKey();
+
+/* ============ 유틸 ============ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+
+/* 픽셀 아이콘 (이모지 대신 SVG) */
+const ICONS={
+ play:['.a......','.aa.....','.aaa....','.aaaa...','.aaa....','.aa.....','.a......'],
+ pause:['aa..aa..','aa..aa..','aa..aa..','aa..aa..','aa..aa..','aa..aa..','aa..aa..'],
+ step:['a....a..','aa...a..','aaa..a..','aaaa.a..','aaa..a..','aa...a..','a....a..'],
+ moon:['..aaa...','.aa.....','aa......','aa......','aa......','.aa.....','..aaa...'],
+ sun:['...a....','.a...a..','...a....','.aaaaa..','a.aaa.a.','..aaa...','.a.a.a..'],
+ gear:['..a.a...','.aaaaa..','aaa.aaa.','.a...a..','aaa.aaa.','.aaaaa..','..a.a...'],
+ plus:['...a....','...a....','...a....','aaaaaaa.','...a....','...a....','...a....'],
+ x:['a.....a.','.a...a..','..a.a...','...a....','..a.a...','.a...a..','a.....a.'],
+ send:['......a.','.....aa.','aaaaaaa.','aaaaaaa.','.....aa.','......a.','........'],
+ chat:['aaaaaaa.','a.....a.','a.a.a.a.','a.....a.','aaaaaaa.','.aa.....','a.......'],
+ search:['..aaa...','.a...a..','a.....a.','a.....a.','.a...a..','..aaaaa.','......aa'],
+ check:['.......a','......aa','a....aa.','aa..aa..','.aaaa...','..aa....','........']};
+function svgPx(rows,pal,size){const w=rows[0].length,h=rows.length;let r='';rows.forEach((row,y)=>{for(let x=0;x<row.length;x++){const ch=row[x];if(ch!=='.'){r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]||'currentColor'}"/>`}}});return `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true"${size?` width="${size}" height="${size}"`:''}>${r}</svg>`}
+function icons(root){(root||document).querySelectorAll('.ic[data-i]').forEach(el=>{el.innerHTML=svgPx(ICONS[el.dataset.i]||ICONS.x,{a:'currentColor'});el.style.display='inline-flex';el.querySelector('svg').style.cssText='width:16px;height:16px'})}
+const STAGE_IC=[
+ ['...b....','..b.b...','.b.a.b..','...a....','..aaa...','.a.a.a..','a..a..a.','...a....'],
+ ['.bbb....','b...b...','b...b...','b...b...','.bbba...','....aa..','.....aa.','......a.'],
+ ['...a....','..aaa...','aaaaaaa.','.aabaa..','..aaa...','.aa.aa..','.a...a..','........'],
+ ['..aaa...','.aaaaa..','.aabaa..','.aaaaa..','..aaa...','..bbb...','..bbb...','...b....'],
+ ['..bbb...','...a....','...a....','..aaa...','.aaaaa..','.abbba..','aabbbaa.','.aaaaa..'],
+ ['...a....','.aaaaa..','.a.a.a..','bb.a.bb.','bb.a.bb.','...a....','..aaa...','.aaaaa..'],
+ ['.a...a..','.aa.aa..','..aaa...','...a....','bbbbbbb.','.bbbbb..','.bbbbb..','..bbb...']];
+const STAGE_PAL=[{a:'#8A5A2B',b:'#2F6FCB'},{a:'#8A5A2B',b:'#6B4A2E'},{a:'#F2C14E',b:'#E07B2A'},{a:'#F2C14E',b:'#7A7A7A'},{a:'#9ED8F0',b:'#3E9A4F'},{a:'#8A5A2B',b:'#F2C14E'},{a:'#3E9A4F',b:'#B07A3E'}];
+
+/* ============ 스프라이트 ============ */
+const SPR=[
+ '....hhhh....','...hhhhhh...','..hhhhhhhh..','..hssssssh..','..sesssses..','..ssssssss..','...ssmmss...','....ssss....',
+ '..cccccccc..','.cccccccccc.','.sccccccccs.','.sccccccccs.','..cccccccc..','..pppppppp..','..pp....pp..','..kk....kk..'];
+const SPR_W=['..pp....pp..','..kk....kk..'],SPR_W2=['...pp..pp...','...kk..kk...'];
+const HAT=['............','...yyyyyy...','..yyyyyyyy..','.yyyyyyyyyy.'];
+function sprRows(a,frame){const r=SPR.slice();if(frame===1){r[14]=SPR_W2[0];r[15]=SPR_W2[1]}if(a.hat){r[0]=HAT[1];r[1]=HAT[2];r[2]=HAT[3]}if(a.glasses)r[4]='..gggssggg..';return r}
+function spritePal(a){return {h:a.hair,s:'#F2C9A0',e:'#2A1A08',m:'#C0605A',c:a.shirt,p:a.pants,k:'#3A2414',y:'#F2C230',g:'#1E1E2A'}}
+const avatarCache={};
+function avatar(id){if(avatarCache[id])return avatarCache[id];const a=AG[id];if(!a)return '';const rows=sprRows(a,0).slice(0,12);return avatarCache[id]=svgPx(rows,spritePal(a))}
+const CEO={id:'ceo',ko:'대표',nick:'나',c:'#B3261E'};
+function ceoAvatar(){return svgPx(['....hhhh....','...hhhhhh...','..hhhhhhhh..','..hssssssh..','..sesssses..','..ssssssss..','...ssmmss...','....ssss....','..yccccccy..','.cccccccccc.','.sccccccccs.','.sccccccccs.'],{h:'#2A1A08',s:'#F2C9A0',e:'#2A1A08',m:'#C0605A',c:'#B3261E',y:'#F2C14E'})}
+
+/* ============ 렌더: 파이프라인 / 패널 ============ */
+function renderSteps(){
+  const p=proj();
+  $('#steps').innerHTML=STAGES.map((s,i)=>`<li class="step ${i<p.stage?'done':''} ${i===p.stage?'now':''}" ${i===p.stage?'aria-current="step"':''}>${svgPx(STAGE_IC[i],STAGE_PAL[i])}<b>${i+1}. ${esc(s.ko)}</b><span>${esc(s.k)}</span></li>`).join('');
+  const st=STAGES[p.stage];
+  $('#goal').innerHTML=`<strong>${p.status==='killed'?'종료된 프로젝트':p.status==='hold'?'보류 중':'지금 단계'}: ${esc(st.ko)}</strong> · ${esc(st.goal)}`;
+  $('#projSel').innerHTML=S.projects.map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)}${x.status==='killed'?' (종료)':''}</option>`).join('');
+}
+function claimHTML(cl){
+  return `<li style="--c:${cl.level==='INFERRED'?'var(--e-inf)':LV[cl.level].c}"><span class="chip" style="color:${LV[cl.level].c}">${cl.level}</span>${esc(cl.text)}${cl.ref&&cl.ref.length?` <b>(${esc(cl.ref.join(', '))})</b>`:''}</li>`;
+}
+let logFilter='all';
+function renderLog(){
+  const p=proj(),box=$('#log');
+  const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  const items=p.log.filter(m=>logFilter==='all'||m.agent===logFilter||m.kind==='sys');
+  if(!items.length){box.innerHTML='<div class="empty">아직 회의가 없습니다. 위의 <b>한 번</b> 또는 <b>자동 진행</b>을 누르면 직원들이 회의를 시작합니다.</div>';return}
+  box.innerHTML=items.slice(-200).map(m=>{
+    if(m.kind==='sys')return `<div class="sys ${m.err?'err':''}">${esc(m.text)}</div>`;
+    const a=m.agent==='ceo'?CEO:AG[m.agent];
+    return `<article class="msg ${m.agent==='ceo'?'user':''}" style="--c:${a.c}">
+      <div class="av">${m.agent==='ceo'?ceoAvatar():avatar(m.agent)}</div>
+      <div><div class="who"><b style="color:${a.c}">${esc(a.nick)}</b><span>${esc(a.ko)}</span>${m.stance&&STANCE[m.stance]?`<span class="chip st-${m.stance}">${STANCE[m.stance]}</span>`:''}${m.model?`<span class="model">${esc(m.provider)} · ${esc(m.model)}${m.web!=null?` · 웹 검색 ${m.web}회`:''}</span>`:''}<time>${hhmm(m.t)}</time></div>
+      <p>${esc(m.text)}</p>
+      ${m.claims&&m.claims.length?`<ul class="claims">${m.claims.map(claimHTML).join('')}</ul>`:''}
+      ${m.extra?`<p class="help" style="margin-top:6px">${esc(m.extra)}</p>`:''}</div></article>`}).join('');
+  if(atBottom||busy)box.scrollTop=box.scrollHeight;
+}
+function renderFilter(){
+  const opts=[['all','전체'],...AGENTS.map(a=>[a.id,a.nick]),['ceo','대표']];
+  $('#logFilter').innerHTML=opts.map(([k,v])=>`<button class="btn sm" data-f="${k}" aria-pressed="${logFilter===k}">${esc(v)}</button>`).join('');
+}
+function renderBoard(){
+  const p=proj(),cols=[['todo','할 일'],['doing','진행 중'],['done','완료']];
+  $('#board').innerHTML=cols.map(([k,v])=>{const ts=p.tasks.filter(t=>t.status===k);return `<div class="col"><h4>${v} (${ts.length})</h4>${ts.length?ts.slice(-30).reverse().map(t=>{const a=AG[t.agent]||CEO;return `<button class="task" data-task="${t.id}" style="--c:${a.c}"><span>${esc(t.title)}<small>${esc(a.nick)} · ${STAGES[t.stage]?esc(STAGES[t.stage].ko):''}${t.human?' · <span class="human">대표 확인 필요</span>':''}</small></span></button>`}).join(''):'<div class="empty">비어 있음</div>'}</div>`}).join('');
+}
+function renderEvidence(){
+  const p=proj(),cnt=l=>p.evidence.filter(e=>e.level===l).length;
+  const inferredClaims=p.log.reduce((n,m)=>n+(m.claims||[]).filter(c=>c.level==='INFERRED').length,0);
+  $('#levels').innerHTML=Object.entries(LV).map(([k,v])=>`<div class="lv" style="--c:${v.c}"><b>${k} · ${v.ko}</b><em>${k==='INFERRED'?cnt(k)+inferredClaims:cnt(k)}</em><span>${v.d}${k==='INFERRED'?' (AI 주장 포함)':''}</span></div>`).join('');
+  $('#evList').innerHTML=p.evidence.length?p.evidence.slice().reverse().map(e=>`<div class="ev"><span class="id">${esc(e.id)}</span><div><p>${esc(e.text)}</p>${e.src?(/^https?:\/\//.test(e.src)?`<a href="${esc(e.src)}" target="_blank" rel="noopener">${esc(e.src)}</a>`:`<span class="help">${esc(e.src)}</span>`):''}<div class="help">${esc(STAGES[e.stage]?.ko||'')} · ${hhmm(e.t)}</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="chip" style="color:${LV[e.level].c}">${e.level}</span><button class="btn sm ghost" data-delev="${esc(e.id)}" aria-label="${esc(e.id)} 삭제">삭제</button></div></div>`).join(''):'<div class="empty">아직 등록된 근거가 없습니다. 리서처의 조사 요청(업무 보드의 "대표 확인 필요")을 직접 확인하고 결과를 등록해 주세요.</div>';
+}
+function gateHTML(p){
+  const c=l=>p.evidence.filter(e=>e.level===l).length,strong=c('OBSERVED')+c('BEHAVIORAL')+c('PAID');
+  return `<div class="gate ${strong?'':'warn'}">현재 근거: OBSERVED ${c('OBSERVED')} · BEHAVIORAL ${c('BEHAVIORAL')} · PAID ${c('PAID')}${strong?'':' — <b>실제 근거가 0건입니다. 지금 넘어가면 AI 추론에만 기반합니다.</b>'}</div>`;
+}
+function renderAppr(){
+  const p=proj(),pend=p.approvals.filter(a=>a.status==='pending'),scPend=S.scout.inbox.filter(x=>x.status==='pending');
+  $('#apprCnt').textContent=(pend.length+scPend.length)||'';
+  const VK={promising:['유망','var(--e-beh)'],unclear:['판단 보류','var(--e-inf)'],fad:['유행/포화','var(--danger)']};
+  const scHTML=scPend.slice().reverse().map(x=>{const v=VK[x.verdict]||VK.unclear;return `<div class="ap" style="border-color:var(--e-obs)"><h4>새 프로젝트 후보 · ${esc(x.title)} <span class="chip" style="color:${v[1]}">세오: ${v[0]}</span></h4>
+    <p><b>무엇이 바뀌었나</b> ${esc(x.change)}</p>${x.who?`<p><b>누가</b> ${esc(x.who)}</p>`:''}${x.pain?`<p><b>새 불편·기회</b> ${esc(x.pain)}</p>`:''}${x.why_now?`<p><b>왜 지금</b> ${esc(x.why_now)}</p>`:''}
+    ${x.reason?`<p class="help">세오 의견: ${esc(x.reason)}</p>`:''}
+    ${x.evidence.length?x.evidence.map(e=>`<p class="help">[${esc(e.level)}] ${esc(e.text)}${e.quote?` — “${esc(e.quote)}”`:''}<br><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(e.url)}</a></p>`).join(''):'<p class="help">출처 없음 — 웹 검색 없이 AI가 추론한 후보예요.</p>'}
+    <p class="help">"이거 파보자"를 누르면 새 프로젝트가 만들어지고, 위 출처들은 그 프로젝트의 근거 후보로 옮겨져요(근거 등록은 따로 확인).</p>
+    <div class="row"><button class="btn go" data-sc="${x.id}" data-v="ok">이거 파보자 (새 프로젝트 만들기)</button><button class="btn" data-sc="${x.id}" data-v="no">버리기</button></div></div>`}).join('');
+  $('#apprList').innerHTML=scHTML+(p.approvals.length?p.approvals.slice().reverse().map(a=>{
+    if(a.status!=='pending')return `<div class="ap done"><h4>${esc(a.title)}</h4><p>${esc(a.question)}</p><p class="help">결정: <b>${esc(a.answer||a.status)}</b> · ${hhmm(a.t)}</p></div>`;
+    if(a.type==='evidence')return `<div class="ap"><h4>${esc(a.title)} <span class="help" style="display:inline">· ${esc((AG[a.by]||AG.researcher).nick)}가 웹에서 찾음</span></h4><p>${esc(a.question)}</p>${a.quote?`<p class="help">원문: “${esc(a.quote)}”</p>`:''}<p><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(a.url)}</a></p><p class="help">링크를 열어 내용이 맞는지 확인해 주세요. AI가 찾은 자료는 대표님이 승인해야 근거로 인정돼요.</p><div class="row"><label class="sr" for="lv-${a.id}">근거 등급</label><select class="inp" id="lv-${a.id}" style="width:auto">${['OBSERVED','BEHAVIORAL','PAID'].map(l=>`<option value="${l}" ${a.level===l?'selected':''}>${l} ${LV[l].ko}</option>`).join('')}</select><button class="btn go" data-ap="${a.id}" data-v="ev_ok">맞아요, 근거로 등록</button><button class="btn" data-ap="${a.id}" data-v="ev_no">아니에요 (버리기)</button></div></div>`;
+    let btns='';
+    if(a.type==='advance')btns=`<button class="btn go" data-ap="${a.id}" data-v="approve">${esc(a.okLabel||'승인')}</button><button class="btn" data-ap="${a.id}" data-v="reject">아직 아니다 (더 조사)</button>`;
+    else if(a.type==='gohold')btns=`<button class="btn go" data-ap="${a.id}" data-v="GO">GO</button><button class="btn" data-ap="${a.id}" data-v="HOLD">HOLD</button><button class="btn" data-ap="${a.id}" data-v="KILL" style="color:var(--danger)">KILL</button>`;
+    else if(a.type==='kill')btns=`<button class="btn" data-ap="${a.id}" data-v="KILL" style="color:var(--danger)">종료에 동의</button><button class="btn go" data-ap="${a.id}" data-v="reject">계속 진행</button>`;
+    else btns=`<button class="btn go" data-ap="${a.id}" data-v="answer">답변 보내기</button><button class="btn" data-ap="${a.id}" data-v="skip">넘어가기</button>`;
+    return `<div class="ap"><h4>${esc(a.title)}</h4><p>${esc(a.question)}</p>${a.type!=='ask'?gateHTML(p):''}${a.type==='ask'||a.type==='advance'||a.type==='gohold'?`<label class="sr" for="ans-${a.id}">메모</label><textarea class="inp" id="ans-${a.id}" placeholder="${a.type==='ask'?'답변을 적어주세요':'(선택) 이유나 지시를 남기면 직원들이 참고합니다'}"></textarea>`:''}<div class="row">${btns}</div></div>`}).join(''):(scHTML?'':'<div class="empty">결재할 일이 없습니다. 단계를 넘어가거나 중요한 결정이 필요할 때 여기에 올라옵니다.</div>'));
+}
+function renderIdeas(){
+  const q=($('#ideaQ').value||'').trim().toLowerCase();
+  const list=S.ideas.filter(i=>!q||(i.title+' '+i.desc).toLowerCase().includes(q));
+  $('#ideaCnt').textContent=S.ideas.length+'개';
+  $('#ideaList').innerHTML=list.length?list.slice(0,300).map(i=>`<div class="idea"><b>${esc(i.id)}</b>${esc(i.title)}${i.desc?` <span class="help" style="display:inline">— ${esc(i.desc)}</span>`:''}</div>`).join(''):`<div class="empty">${S.ideas.length?'검색 결과가 없습니다':'아직 아이디어가 없습니다. 기존 110개 아이디어를 붙여넣어 가져오세요.'}</div>`;
+}
+function renderUsage(){
+  if(S.usage.date!==today())S.usage={date:today(),n:{}};
+  const parts=Object.entries(S.usage.n).filter(([,v])=>v).map(([k,v])=>`${PROVIDERS[k].name.split(' ')[0].replace('Google','Gemini')} ${v}`);
+  $('#usage').textContent=isDemo()?'데모 모드 · API 호출 없음':(parts.length?'오늘 호출: '+parts.join(' · '):'오늘 호출 0회');
+  const chip=$('#modeChip');chip.textContent=isDemo()?'데모 모드':'실제 AI 연결';chip.classList.toggle('live',!isDemo());
+}
+function setStatus(txt,kind){$('#stTxt').textContent=txt;$('#stDot').className='dot '+(kind||'')}
+function renderAll(){renderSteps();renderLog();renderBoard();renderEvidence();renderAppr();renderIdeas();renderUsage();renderFilter();
+  const p=proj();if(!busy){if(p.status==='waiting')setStatus('대표님 결재 대기 중 (승인함 확인)','wait');else if(p.status==='killed')setStatus('종료된 프로젝트입니다');else if(p.status==='hold')setStatus('보류 중인 프로젝트입니다');else setStatus(auto?'자동 진행 중':'대기 중')}
+  $('#btnAuto').innerHTML=auto?'<span class="ic" data-i="pause"></span><span class="lbl">일시정지</span>':'<span class="ic" data-i="play"></span><span class="lbl">자동 진행</span>';
+  $('#btnAuto').setAttribute('aria-label',auto?'일시정지':'자동 진행');icons($('#btnAuto'));
+  $('#btnStep').disabled=busy;$('#btnScout').disabled=busy;
+}
+
+/* ============ 탭 ============ */
+const wide=matchMedia('(min-width:1101px)');
+function setTab(t){if(wide.matches&&t==='log')t='tasks';document.body.dataset.tab=t;document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));if(t==='log'){const b=$('#log');b.scrollTop=b.scrollHeight}}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.t)));
+wide.addEventListener('change',()=>setTab(document.body.dataset.tab));
+
+/* ============ 픽셀 작업실 (캔버스) ============ */
+const cv=$('#cv'),ctx=cv.getContext('2d'),W=320,H=180;ctx.imageSmoothingEnabled=false;
+const DESKS={orchestrator:[146,62],researcher:[22,92],strategist:[268,92],builder:[22,148],operator:[268,148]};
+const SEATS={orchestrator:[154,84],researcher:[108,100],strategist:[200,100],builder:[128,124],operator:[180,124]};
+const actors={};AGENTS.forEach(a=>{const[dx,dy]=DESKS[a.id];actors[a.id]={x:dx+9,y:dy-14,tx:dx+9,ty:dy-14,walk:0,state:'idle',bubble:'',bubT:0,talk:0}});
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function R(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x|0,y|0,w|0,h|0)}
+const dark=()=>document.documentElement.dataset.theme==='dark';
+const stars=Array.from({length:14},(_,i)=>[(i*37)%40,(i*17)%28]);
+function win(x,y,t){
+  const n=dark();R(x-2,y-2,44,34,'#5C3A1A');R(x,y,40,30,n?'#14183A':'#8FD3F4');
+  if(n){stars.forEach(([sx,sy],i)=>{if((t/600+i)%5>1)R(x+sx,y+sy,1,1,'#FFF6C8')});R(x+28,y+5,6,6,'#F6E7A1');R(x+30,y+5,4,4,'#14183A')}
+  else{const cx=(t/120)%60-12;R(x+cx,y+8,12,4,'#fff');R(x+cx+3,y+5,7,3,'#fff');R(x+4,y+22,32,8,'#7FB24E');R(x+8,y+19,6,3,'#5E9A3A');R(x+24,y+20,8,2,'#5E9A3A')}
+  R(x+19,y,2,30,'#5C3A1A');R(x,y+14,40,2,'#5C3A1A');R(x-3,y+30,46,3,'#B98247');
+}
+function sprite(a,x,y,frame,bob){const rows=sprRows(a,frame),pal=spritePal(a);rows.forEach((row,ry)=>{for(let rx=0;rx<12;rx++){const ch=row[rx];if(ch!=='.')R(x+rx,y+ry-bob,1,1,pal[ch])}})}
+function desk(x,y,on,t){R(x,y,30,12,'#7A4A21');R(x,y,30,2,'#A86A34');R(x+2,y+12,3,4,'#5C3A1A');R(x+25,y+12,3,4,'#5C3A1A');R(x+16,y-9,12,9,'#2A2A2A');R(x+17,y-8,10,7,on?((t/150|0)%2?'#7FE0A0':'#5FC488'):(dark()?'#22303A':'#3A4A55'));R(x+21,y-1,2,1,'#2A2A2A');R(x+3,y-2,8,2,'#F3DCA6');R(x+4,y-3,6,1,'#FFFDF5')}
+function plant(x,y){R(x+1,y+8,8,7,'#B5562B');R(x,y+7,10,2,'#8A3E1E');R(x+4,y,2,8,'#3E7A2E');R(x+1,y+2,4,3,'#5EA040');R(x+5,y,4,3,'#5EA040');R(x+2,y-2,3,2,'#7FC050')}
+function shelf(x,y){R(x,y,28,38,'#6B4220');[4,16,28].forEach(sy=>R(x+2,y+sy+8,24,2,'#4A2C14'));const cs=['#B3261E','#2F6FCB','#F2C14E','#3E9A4F','#8E5BD6','#E07B2A'];for(let r=0;r<3;r++)for(let i=0;i<5;i++)R(x+3+i*5,y+r*12+2,4,8,cs[(i+r*2)%6])}
+function catDraw(x,y,t){const tail=(t/400|0)%2;R(x,y+2,10,5,'#E9A04C');R(x+8,y,5,5,'#E9A04C');R(x+8,y-1,1,1,'#E9A04C');R(x+12,y-1,1,1,'#E9A04C');R(x+10,y+2,1,1,'#2A1A08');R(x-3,y+(tail?3:1),4,2,'#E9A04C');R(x+2,y+4,6,1,'#C9803A')}
+function crate(x,y){R(x,y,22,12,'#9A6430');R(x,y,22,2,'#B98247');R(x,y+6,22,1,'#6B4220');[[3,-3,'#E07B2A'],[9,-4,'#B3261E'],[15,-3,'#F2C230'],[6,-6,'#3E9A4F']].forEach(([ox,oy,c])=>R(x+ox,y+oy,5,5,c))}
+function board(x,y,p){R(x-2,y-2,64,36,'#7A4A21');R(x,y,60,32,'#2E5A3A');ctx.fillStyle='#FCEFCF';for(let i=0;i<7;i++){const c=i<p.stage?'#8FD694':i===p.stage?'#F2C14E':'#5C7A64';R(x+4+i*8,y+20,6,6,c)}R(x+4,y+5,30,2,'#DDE8D8');R(x+4,y+10,44,2,'#AFC4B0');R(x+4,y+14,22,2,'#AFC4B0')}
+function clockDraw(x,y){const d=new Date();R(x,y,14,14,'#5C3A1A');R(x+1,y+1,12,12,'#FFFDF5');R(x+6,y+3,2,4,'#2A1A08');const m=d.getMinutes()/60*Math.PI*2;R(x+7+Math.round(Math.sin(m)*4),y+7-Math.round(Math.cos(m)*4),1,1,'#B3261E');R(x+6,y+6,2,2,'#2A1A08')}
+function glow(x,y,r,c){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
+let last=performance.now();
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;const n=dark(),p=proj();
+  // 벽
+  R(0,0,W,58,n?'#3A2A2A':'#C98E55');for(let x=0;x<W;x+=16)R(x,0,1,52,n?'#2E2020':'#B07A45');
+  R(0,50,W,8,n?'#24160D':'#8A5A2B');R(0,50,W,1,n?'#4A3020':'#B98247');
+  win(14,10,t);win(266,10,t);board(130,8,p);clockDraw(206,10);shelf(66,14);plant(102,40);plant(222,40);
+  // 바닥
+  for(let y=58;y<H;y+=10){R(0,y,W,10,((y/10)|0)%2?(n?'#5A3E28':'#C08A50'):(n?'#523824':'#B67F46'));const off=((y/10)|0)%2?0:24;for(let x=off;x<W;x+=48)R(x,y,1,10,n?'#3E2A1A':'#9A6634')}
+  // 러그 + 회의 테이블
+  R(96,92,128,48,n?'#5A2C3A':'#B3473C');R(100,96,120,40,n?'#6E3848':'#C8604E');for(let x=104;x<216;x+=8)R(x,98,4,36,n?'#7A4456':'#D27060');
+  R(124,104,72,20,'#7A4A21');R(124,104,72,3,'#A86A34');R(128,124,4,6,'#5C3A1A');R(188,124,4,6,'#5C3A1A');R(150,108,8,6,'#FFFDF5');R(162,107,10,7,'#F3DCA6');R(176,109,6,4,'#9ED8F0');
+  crate(290,164);catDraw(208,136,t);plant(4,160);
+  // 캐릭터+책상 (y순서)
+  const list=AGENTS.map(a=>({a,ac:actors[a.id]}));
+  list.forEach(({a,ac})=>{const dx=ac.tx-ac.x,dy=ac.ty-ac.y,d=Math.hypot(dx,dy);if(d>.5){const sp=reduce?999:46;const st=Math.min(d,sp*dt);ac.x+=dx/d*st;ac.y+=dy/d*st;ac.walk+=dt*8}else{ac.x=ac.tx;ac.y=ac.ty;ac.walk=0}});
+  const drawables=[];
+  AGENTS.forEach(a=>{const[dx,dy]=DESKS[a.id];const ac=actors[a.id];drawables.push({y:dy+4,f:()=>desk(dx,dy,ac.state==='work'||ac.state==='think',t)})});
+  list.forEach(({a,ac})=>drawables.push({y:ac.y+14,f:()=>{const moving=ac.walk>0;const fr=moving?((ac.walk|0)%2):0;const bob=(!reduce&&(ac.state==='talk'))?((t/160|0)%2):0;R(ac.x+2,ac.y+15,8,2,'rgba(0,0,0,.25)');sprite(a,Math.round(ac.x),Math.round(ac.y),fr,bob)}}));
+  drawables.sort((a,b)=>a.y-b.y).forEach(d=>d.f());
+  if(n){ctx.fillStyle='rgba(12,14,40,.38)';ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='lighter';glow(160,112,52,'rgba(255,200,90,.22)');Object.values(DESKS).forEach(([x,y])=>glow(x+22,y-4,20,'rgba(140,255,190,.12)'));glow(34,26,22,'rgba(255,240,180,.08)');ctx.globalCompositeOperation='source-over'}
+  placeOverlay(t);
+  requestAnimationFrame(frame);
+}
+// 이름표·말풍선 (DOM: 한글 픽셀 글꼴이 선명하게 보이도록)
+const ov=$('#ov');
+ov.innerHTML=AGENTS.map(a=>`<button class="tag" data-ag="${a.id}" style="--c:${a.c}" aria-label="${a.nick} ${a.ko} 정보">${a.nick}</button><div class="bub" id="bub-${a.id}" aria-hidden="true"></div>`).join('');
+function placeOverlay(t){AGENTS.forEach(a=>{const ac=actors[a.id];const tag=ov.querySelector(`[data-ag="${a.id}"]`),b=$('#bub-'+a.id);const lx=(ac.x+6)/W*100;tag.style.left=lx+'%';tag.style.top=((ac.y+17)/H*100)+'%';b.style.left=Math.min(84,Math.max(16,lx))+'%';b.style.top=((ac.y-2)/H*100)+'%';
+  if(ac.state==='think'){b.className='bub on think';b.textContent='.'.repeat(1+((t/400|0)%3))}
+  else if(ac.bubble&&performance.now()<ac.bubT){b.className='bub on'+(ac.alert?' alert':'');if(b.textContent!==ac.bubble)b.textContent=ac.bubble}
+  else b.className='bub'})}
+function say(id,text,ms,alert){const ac=actors[id];if(!ac)return;ac.bubble=text.length>48?text.slice(0,46)+'…':text;ac.bubT=performance.now()+(ms||6500);ac.alert=!!alert}
+function gather(){AGENTS.forEach(a=>{const[x,y]=SEATS[a.id];Object.assign(actors[a.id],{tx:x,ty:y-14,state:'meet'})})}
+function disperse(){AGENTS.forEach(a=>{const[x,y]=DESKS[a.id];Object.assign(actors[a.id],{tx:x+9,ty:y-14,state:'work'})});setTimeout(()=>AGENTS.forEach(a=>{if(actors[a.id].state==='work')actors[a.id].state='idle'}),9000)}
+requestAnimationFrame(frame);
+
+/* ============ AI 호출 ============ */
+function httpErr(status,msg){const e=new Error(msg||('HTTP '+status));e.status=status;return e}
+async function callLLM(pid,sys,user,opt={}){
+  const P=PROVIDERS[pid],c=S.settings.providers[pid],model=(opt.model||c.model||P.def||'').trim();
+  const base=S.settings.useProxy?('/proxy/'+pid):P.base;
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),opt.timeout||(isLocal(pid)?320000:70000));
+  try{
+    let r,j;
+    if(isLocal(pid)){
+      // 내 PC의 Claude Code / Codex를 server.js가 대신 실행 (구독 사용)
+      r=await fetch('/local/run',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-studio':'1'},body:JSON.stringify({who:pid,system:sys,user,search:!!opt.search&&!!P.search,model})});
+      j=await r.json().catch(()=>({}));
+      if(!r.ok)throw httpErr(r.status,(j.error&&j.error.message)||'');
+      if(!j.text)throw httpErr(0,'빈 응답');
+      return {text:j.text,model:j.model||model||pid,searches:j.searches||0};
+    }
+    if(P.type==='gemini'){
+      const gen={temperature:.8,maxOutputTokens:opt.max||4096};if(opt.json)gen.responseMimeType='application/json';
+      r=await fetch(`${base}/models/${encodeURIComponent(model).replace(/%2F/g,'/')}:generateContent`,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':c.key.trim()},body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:gen})});
+      j=await r.json().catch(()=>({}));
+      if(!r.ok)throw httpErr(r.status,(j.error&&j.error.message)||'');
+      const cand=j.candidates&&j.candidates[0];const text=((cand&&cand.content&&cand.content.parts)||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
+      if(!text)throw httpErr(0,'빈 응답 ('+((cand&&cand.finishReason)||(j.promptFeedback&&j.promptFeedback.blockReason)||'원인 불명')+')');
+      return {text,model};
+    }
+    const body={model,messages:[{role:'system',content:sys},{role:'user',content:user}],temperature:.8,max_tokens:opt.max||1800};
+    if(/gpt-oss/.test(model))body.reasoning_effort='low';
+    r=await fetch(`${base}/chat/completions`,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key.trim()},body:JSON.stringify(body)});
+    j=await r.json().catch(()=>({}));
+    if(!r.ok)throw httpErr(r.status,(j.error&&(j.error.message||j.error))||j.message||j.detail||'');
+    let text=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
+    if(Array.isArray(text))text=text.map(x=>x.text||'').join('');
+    if(!text)throw httpErr(0,'빈 응답');
+    return {text,model:j.model||model};
+  }catch(e){
+    if(e.name==='AbortError')throw httpErr(0,'응답 시간 초과');
+    if(e instanceof TypeError)throw httpErr(-1,'네트워크 또는 브라우저 보안(CORS) 차단 — 인터넷 연결을 확인하거나 start 파일(프록시 모드)로 실행해 보세요');
+    throw e;
+  }finally{clearTimeout(to)}
+}
+// 붐빔(503 등)이면 같은 회사의 다른 모델로 자동 전환, 프록시가 막히면 직접 연결로 전환
+const isBusyErr=e=>[500,502,503,504].includes(e.status)||/high demand|overloaded|unavailable|capacity/i.test(e.message||'');
+async function callSmart(pid,sys,user,opt={}){
+  const P=PROVIDERS[pid],c=S.settings.providers[pid];
+  if(isLocal(pid))return callLLM(pid,sys,user,opt);
+  const models=[c.model||P.def,...P.models].map(m=>m&&m.trim()).filter((v,i,a)=>v&&a.indexOf(v)===i);
+  let err;
+  for(let i=0;i<models.length;i++){
+    try{
+      const r=await callLLM(pid,sys,user,{...opt,model:models[i]});
+      if(i>0){c.model=models[i];save();const f=document.getElementById('model-'+pid);if(f)f.value=models[i];r.switched=models[0]}
+      return r;
+    }catch(e){
+      err=e;
+      if((e.status===0||e.status===-1)&&S.settings.useProxy){S.settings.useProxy=false;save();const f=document.getElementById('optProxy');if(f)f.checked=false;i--;continue}
+      if(!isBusyErr(e)&&e.status!==404)throw e;
+      if(i===models.length-1&&!opt._listed){
+        // 준비된 모델이 모두 실패하면, 이 키로 쓸 수 있는 최신 글쓰기 모델을 직접 찾아서 이어서 시도
+        opt._listed=true;
+        try{(await textModels(pid)).forEach(m=>{if(!models.includes(m))models.push(m)})}catch(x){}
+      }
+      await sleep(e.status===404?200:1500);
+    }
+  }
+  throw err;
+}
+const NOT_TEXT=/tts|image|imagen|live|audio|embed|vision|veo|aqa|robotics|computer|native|transcribe|whisper|guard|moderation/i;
+async function textModels(pid){
+  const P=PROVIDERS[pid],c=S.settings.providers[pid],base=S.settings.useProxy?'/proxy/'+pid:P.base;let ids=[];
+  if(isLocal(pid))return P.models.filter(Boolean);
+  if(P.type==='gemini'){const r=await fetch(`${base}/models?pageSize=200`,{headers:{'x-goog-api-key':c.key.trim()}});const j=await r.json();if(!r.ok)throw httpErr(r.status,j.error&&j.error.message);
+    ids=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')).filter(id=>/gemini/.test(id)&&!NOT_TEXT.test(id));
+    const score=id=>(/flash/.test(id)?100:0)-(/preview|exp/.test(id)?30:0)-(/pro/.test(id)?50:0)+(parseFloat((id.match(/(\d+(\.\d+)?)/)||[0,0])[1])||0);
+    ids.sort((a,b)=>score(b)-score(a))}
+  else{const r=await fetch(`${base}/models`,{headers:{'Authorization':'Bearer '+c.key.trim()}});const j=await r.json();if(!r.ok)throw httpErr(r.status,j.error&&j.error.message);ids=(j.data||[]).map(m=>m.id).filter(id=>!NOT_TEXT.test(id));if(pid==='openrouter'){const fr=ids.filter(x=>/:free$/.test(x));ids=[...fr.filter(x=>/muse/.test(x)),'openrouter/free',...fr.filter(x=>!/muse/.test(x))]}}
+  return ids;
+}
+function errKo(e){const s=e.status;if(s===401||s===403)return '키가 틀렸거나 권한이 없습니다';if(s===429)return '무료 한도 초과(잠시 후 다시)';if(s===404)return '모델 이름을 찾을 수 없습니다';if(s>=500||isBusyErr(e))return 'AI 회사 서버가 붐빔(잠시 후 다시)';return e.message||'알 수 없는 오류'}
+function bump(pid){if(S.usage.date!==today())S.usage={date:today(),n:{}};S.usage.n[pid]=(S.usage.n[pid]||0)+1}
+const capLeft=pid=>{if(!isLocal(pid))return true;if(S.usage.date!==today())S.usage={date:today(),n:{}};return (S.usage.n[pid]||0)<(+S.settings.providers[pid].cap||40)};
+// sys는 문자열 또는 (pid)=>문자열. 담당 AI가 웹 검색을 할 수 있는지에 따라 지시를 바꾸기 위함
+async function askAI(agentId,sys,user,opt={}){
+  const pref=S.settings.roles[agentId];
+  const order=[pref,...FALLBACK].filter((v,i,a)=>v&&a.indexOf(v)===i&&hasKey(v));
+  let lastErr;
+  for(const pid of order){
+    if(!capLeft(pid)){if(!S.usage['capMsg_'+pid]){S.usage['capMsg_'+pid]=1;sysMsg(`${PROVIDERS[pid].name}은(는) 오늘 정해둔 최대 호출 수(${S.settings.providers[pid].cap}회)를 다 썼어요. 구독 한도를 아끼려고 오늘은 무료 AI가 대신합니다.`)}continue}
+    try{bump(pid);renderUsage();const s=typeof sys==='function'?sys(pid):sys;const r=await callSmart(pid,s,user,{json:true,search:!!opt.search});if(r.switched)sysMsg(`${PROVIDERS[pid].name}의 ${r.switched} 모델이 붐벼서 ${r.model}(으)로 자동 전환했습니다`);S.settings.providers[pid].ok=true;return {...r,pid}}
+    catch(e){lastErr=e;if(e.status===401||e.status===403)S.settings.providers[pid].ok=false;sysMsg(`${AG[agentId].nick}의 ${PROVIDERS[pid].name} 호출 실패: ${errKo(e)}${order.indexOf(pid)<order.length-1?' → 다른 AI로 대신 진행':''}`,true);await sleep(800)}
+  }
+  throw lastErr||new Error('사용 가능한 API 키가 없습니다');
+}
+function parseJSON(t){
+  let s=String(t).trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');
+  const a=s.indexOf('{'),b=s.lastIndexOf('}');
+  if(a>=0&&b>a){try{return JSON.parse(s.slice(a,b+1))}catch(e){try{return JSON.parse(s.slice(a,b+1).replace(/,\s*([}\]])/g,'$1'))}catch(e2){}}}
+  return {say:s.replace(/[{}"]/g,'').slice(0,800)};
+}
+
+/* ============ 회의 엔진 ============ */
+const BASE_RULES=`너는 '1인 AI 사업 스튜디오(AI STUDIO)'의 직원이다. 이 회사는 아이디어부터 만들지 않는다. 먼저 실제 시장의 문제를 찾고, 근거로 검증한 뒤에만 해결책을 만든다.
+회사 원칙:
+- AI가 그럴듯하다고 생각하는 것과 고객이 돈을 낼 사업은 다르다.
+- Evidence 등급: INFERRED(AI 추론, 근거로 쓰지 않음) < OBSERVED(실제 외부 자료·사용자 사례) < BEHAVIORAL(workaround 제작·반복 행동) < PAID(실제 결제).
+{{WEB}}
+- 근거 창고에 있는 항목만 실제 근거다. 근거를 언급할 때는 반드시 E번호(예: E2)를 붙여라.
+- AI끼리 토론하고 동의했다는 사실 자체는 근거가 아니다.
+- 다른 직원 의견에 무조건 동의하지 마라. 근거가 약하면 분명히 반대해라.
+- 대표는 개발자가 아닌 일반인이다. 쉬운 한국어로, 짧고 구체적으로 말해라.
+- 반드시 JSON 객체 하나만 출력한다. 코드블록이나 다른 설명을 붙이지 마라.`;
+const WEB_NO='- 너는 인터넷을 직접 볼 수 없다. 통계, 출처, URL, 인용, 사례를 지어내지 마라. 확인되지 않은 것은 모두 가설(INFERRED)이다.';
+const WEB_YES='- 너는 웹 검색과 웹페이지 열기를 쓸 수 있다. 직접 열어서 내용을 확인한 페이지만 출처로 쓴다. 검색 결과 제목만 보고 내용을 짐작하지 마라. URL, 통계, 인용을 절대 지어내지 마라. 네가 찾은 자료도 대표가 확인하기 전까지는 "근거 후보"일 뿐 근거 창고의 근거가 아니다.';
+const canSearch=(pid,agentId)=>agentId==='researcher'&&!!(PROVIDERS[pid]&&PROVIDERS[pid].search);
+function steps(p){
+  const s=['orchestrator:brief','researcher','strategist'];
+  if(p.stage>=3)s.push('builder');
+  s.push('orchestrator:decide');
+  if(S.settings.operator)s.push('operator');
+  return s;
+}
+function schemaFor(step,p,web){
+  const cl='"claims":[{"text":"주장 한 문장","evidence_ids":["E1"]}]';
+  if(step==='researcher'&&web)return `{"say":"이번에 웹에서 확인한 것과 남은 가설 (4문장 이내)",${cl},"evidence_candidates":[{"text":"자료에서 확인된 사실 한 문장 (해석·과장 금지)","url":"직접 열어서 확인한 페이지 URL","quote":"그 페이지 원문에서 그대로 옮긴 짧은 문장 (60자 이내)","level":"OBSERVED|BEHAVIORAL|PAID"}],"research_requests":[{"query":"웹에서 확인하지 못해 사람이 직접 찾아볼 것","where":"어디서 확인할지"}],"stance":"agree|oppose|hold"}`;
+  switch(step){
+    case 'orchestrator:brief':return `{"say":"이번 회의 목표와 각자 할 일 (3문장 이내)","tasks":[{"agent":"researcher|strategist|builder|operator","title":"구체적인 업무 한 줄"}]}`;
+    case 'researcher':return `{"say":"지금까지 파악한 내용과 가설 (4문장 이내)",${cl},"research_requests":[{"query":"사람이 직접 찾아볼 검색어나 질문","where":"어디서 확인할지 (예: 네이버 카페, 앱스토어 리뷰, 정부 통계, 커뮤니티)"}],"stance":"agree|oppose|hold"}`;
+    case 'strategist':return `{"say":"비판적 검토. 어떤 주장이 근거 없는 추론인지 짚고, 진행 여부 의견 (4문장 이내)","stance":"agree|oppose|hold",${cl},"risks":["가장 큰 위험 한 줄"]}`;
+    case 'builder':
+      if(p.stage===3)return `{"say":"해결책 후보 비교 (4문장 이내)","solutions":[{"title":"해결책 이름","desc":"한 줄 설명","legacy_idea_id":"I3 또는 null"}],"stance":"agree|oppose|hold"}`;
+      if(p.stage===4)return `{"say":"가장 싸고 빠른 검증 실험 제안 (4문장 이내)","experiment":{"assumption":"가장 위험한 가정","method":"랜딩페이지/목업/수동 서비스/인터뷰/사전등록/가격 테스트/유료 파일럿 중","cost":"예상 비용과 시간","success":"성공 기준 숫자"},"stance":"agree|oppose|hold"}`;
+      if(p.stage===5)return `{"say":"개발 난이도·비용·자동화 관점 의견 (4문장 이내)","stance":"agree|oppose|hold"}`;
+      return `{"say":"MVP 범위와 출시 후 측정할 지표 (4문장 이내)","tasks":[{"agent":"builder","title":"개발 업무 한 줄"}],"stance":"agree|oppose|hold"}`;
+    case 'orchestrator:decide':{
+      const d=p.stage===5?'"decision":"more|go|hold|kill"':p.stage===6?'"decision":"more|advance|back"':'"decision":"more|advance|ask_user|kill"';
+      return `{"say":"오늘 회의 결론. 근거(E번호)와 추론을 구분해서 (3문장 이내)",${d},"question":"대표에게 물을 질문 (ask_user일 때만, 아니면 빈 문자열)","tasks":[{"agent":"researcher|strategist|builder|operator","title":"다음 업무 한 줄"}]}`}
+    case 'operator':return `{"say":"회의록 3줄 요약 (줄바꿈으로 구분)","next":["다음에 할 일 한 줄"]}`;
+  }
+}
+function stepGuide(step,p,web){
+  if(step==='researcher'&&web)return `웹 검색으로 지금 단계에 필요한 실제 자료(사람들의 글, 후기, 기사, 통계, 가격표, 서비스 목록)를 찾아라. 한국 자료를 우선한다. 찾은 페이지는 직접 열어서 확인하고, 확인된 사실만 evidence_candidates에 2~4개 넣어라. 등급 기준: 사람들의 글·기사·통계=OBSERVED, 직접 우회 방법을 만들어 쓰거나 반복 행동을 보인 사례(엑셀 템플릿 공유, 대행 서비스 이용 등)=BEHAVIORAL, 실제로 돈을 낸 기록(유료 서비스 가격과 이용 후기 등)=PAID. 이미 근거 창고에 있는 것과 같은 자료는 다시 넣지 마라. 로그인이 필요한 곳(네이버 카페 등)처럼 확인 못 한 것은 research_requests로 남겨라.`;
+  const map={
+   'orchestrator:brief':'회의를 연다. 지금 단계의 목표에 맞게 오늘 회의 주제를 정하고 업무를 배정해라.',
+   researcher:p.stage<=2?'관련 사람들의 행동 변화와 문제를 가설로 정리하고, 그것을 확인하려면 사람이 어디서 무엇을 찾아봐야 하는지 구체적 조사 요청을 2~4개 만들어라. 근거 창고에 근거가 있으면 E번호를 붙여 활용해라.':'지금 단계에 필요한 시장·고객 정보를 정리하고, 확인이 필요한 조사 요청을 만들어라.',
+   strategist:'앞 발언들을 검토해라. 근거 창고의 실제 근거와 AI 추론을 엄격히 구분하고, 근거가 부족하면 반대(oppose)나 보류(hold)를 선택해라.',
+   builder:p.stage===3?'Legacy 아이디어 창고에서 이 문제를 풀 수 있는 아이디어를 먼저 찾아 재사용하거나 수정하고, 없으면 새 해결책을 만들어 2~3개 비교해라.':'',
+   'orchestrator:decide':`발언들과 근거 창고를 비교해 다음 행동을 정해라. 실제 근거(OBSERVED 이상)가 부족하면 다음 단계로 넘어가지 말고 more를 선택해라. 같은 단계에서 이미 ${p.stageRound}번 회의했다. 대표의 결정이 꼭 필요하면 ask_user. 리아가 찾은 "근거 후보"는 대표가 승인함에서 따로 확인하므로, 근거 후보 승인을 묻는 데 ask_user를 쓰지 마라(그럴 땐 more).`,
+   operator:'오늘 회의를 기록 담당으로서 요약하고 다음 할 일을 정리해라.'};
+  return map[step]||'';
+}
+function matchIdeas(p,n){
+  if(!S.ideas.length)return [];
+  const words=(p.name+' '+p.signal+' '+p.log.slice(-8).map(m=>m.text).join(' ')).toLowerCase().split(/[^0-9a-z가-힣]+/).filter(w=>w.length>1);
+  return S.ideas.map(i=>{const t=(i.title+' '+i.desc).toLowerCase();return {i,s:words.reduce((a,w)=>a+(t.includes(w)?1:0),0)}}).sort((a,b)=>b.s-a.s).slice(0,n).map(x=>x.i);
+}
+function context(p,step){
+  const st=STAGES[p.stage];
+  let ev=p.evidence.length?p.evidence.map(e=>`${e.id} [${e.level}] ${e.text}${e.src?' (출처: '+e.src+')':''}`).join('\n'):'(없음 — 실제 근거가 아직 하나도 없다)';
+  const ceo=p.log.filter(m=>m.agent==='ceo').slice(-5).map(m=>'- '+m.text).join('\n')||'(없음)';
+  const recent=p.log.filter(m=>m.kind!=='sys'&&m.agent!=='ceo').slice(-10).map(m=>`${AG[m.agent]?AG[m.agent].nick+'('+AG[m.agent].ko+')':m.agent}: ${m.text}${m.stance?' ['+(STANCE[m.stance]||m.stance)+']':''}`).join('\n')||'(첫 회의)';
+  const cand=p.approvals.filter(x=>x.type==='evidence'&&x.status==='pending').slice(-6);
+  if(cand.length)ev+=`\n[근거 후보 — 리아가 웹에서 찾았지만 대표가 아직 확인하지 않음. 아직 근거로 쓰지 말 것]\n`+cand.map(x=>`- 후보 [${x.level}] ${x.question} (${x.url})`).join('\n');
+  const open=p.tasks.filter(t=>t.status!=='done').slice(-10).map(t=>`- ${(AG[t.agent]||CEO).nick}: ${t.title}`).join('\n')||'(없음)';
+  let s=`[프로젝트] ${p.name}\n[관찰 분야·변화 신호] ${p.signal||'(대표가 아직 정하지 않음 — 유망한 변화 신호를 먼저 제안)'}\n[조건] ${p.cons||'(없음)'}\n[현재 단계] ${p.stage+1}/7 ${st.k} (${st.ko})\n[단계 목표] ${st.goal}\n[근거 창고]\n${ev}\n[대표 지시]\n${ceo}\n[최근 발언]\n${recent}\n[열린 업무]\n${open}`;
+  if(step==='builder'&&p.stage===3){const ids=matchIdeas(p,15);s+=`\n[Legacy 아이디어 창고 (관련도 순)]\n${ids.length?ids.map(i=>`${i.id} ${i.title}${i.desc?' - '+i.desc:''}`).join('\n'):'(비어 있음)'}`}
+  return s;
+}
+function addTask(agent,title,stage,human){const p=proj();if(!title)return;if(p.tasks.some(t=>t.title===title&&t.status!=='done'))return;p.tasks.push({id:uid(),agent:AG[agent]?agent:'researcher',title:String(title).slice(0,160),status:'todo',stage,human:!!human,t:Date.now()})}
+function sysMsg(text,err){const p=proj();p.log.push({id:uid(),kind:'sys',text,err:!!err,t:Date.now()});renderLog()}
+function normClaims(arr,p){
+  if(!Array.isArray(arr))return [];
+  return arr.slice(0,5).map(c=>{const text=typeof c==='string'?c:c.text;const ids=(c&&Array.isArray(c.evidence_ids)?c.evidence_ids:[]).map(String).filter(id=>p.evidence.some(e=>e.id===id));
+    // 근거 창고에 실제로 있는 E번호가 붙은 주장만 그 근거 등급을 받고, 나머지는 전부 INFERRED
+    const order=['INFERRED','OBSERVED','BEHAVIORAL','PAID'];let level='INFERRED';ids.forEach(id=>{const e=p.evidence.find(x=>x.id===id);if(order.indexOf(e.level)>order.indexOf(level))level=e.level});
+    return {text:String(text||'').slice(0,240),level,ref:ids}}).filter(c=>c.text);
+}
+// 리아가 웹에서 찾은 근거 후보. 회의를 멈추지 않는 결재 (대표가 링크 확인 후 승인하면 근거 창고로)
+function addCandidate(c,p,agentId){
+  if(!c||!c.text||!/^https?:\/\/[^\s]+$/.test(String(c.url||'').trim()))return false;
+  const url=String(c.url).trim(),text=String(c.text).slice(0,240);
+  if(p.evidence.some(e=>e.src===url&&e.text===text)||p.approvals.some(a=>a.type==='evidence'&&a.url===url&&a.question===text))return false;
+  const level=['OBSERVED','BEHAVIORAL','PAID'].includes(c.level)?c.level:'OBSERVED';
+  p.approvals.push({id:uid(),type:'evidence',status:'pending',t:Date.now(),stage:p.stage,title:`근거 후보 · ${level}`,question:text,url,quote:String(c.quote||'').slice(0,160),level,by:agentId});
+  renderAppr();return true;
+}
+const blocking=a=>a.status==='pending'&&a.type!=='evidence';
+function addApproval(o){const p=proj();p.approvals.push(Object.assign({id:uid(),status:'pending',t:Date.now(),stage:p.stage},o));p.status='waiting';say('orchestrator','대표님, 결재가 필요해요!',15000,true);renderAppr()}
+
+async function turn(step,p){
+  const agentId=step.split(':')[0],a=AG[agentId],ac=actors[agentId];
+  ac.state='think';setStatus(`${a.nick}(${a.ko})가 생각하는 중…`,'run');
+  let out,meta={};
+  if(isDemo()){await sleep(900+Math.random()*900);out=demoReply(step,p)}
+  else{
+    const sys=pid=>{const web=canSearch(pid,agentId);return `${BASE_RULES.replace('{{WEB}}',web?WEB_YES:WEB_NO)}\n\n[너의 역할] ${a.nick} — ${a.ko}. ${a.role}\n[지금 할 일] ${stepGuide(step,p,web)}\n[출력 형식] 다음 JSON 형식을 정확히 따른다:\n${schemaFor(step,p,web)}`};
+    if(agentId==='researcher'&&canSearch(S.settings.roles.researcher,agentId)&&hasKey(S.settings.roles.researcher))setStatus(`${a.nick}(${a.ko})가 웹을 검색하는 중… (1~3분)`,'run');
+    const r=await askAI(agentId,sys,context(p,step),{search:agentId==='researcher'});
+    out=parseJSON(r.text);meta={provider:PROVIDERS[r.pid].name,model:r.model};
+    if(canSearch(r.pid,agentId))meta.web=r.searches||0;else delete out.evidence_candidates;
+  }
+  ac.state='talk';
+  const msg={id:uid(),kind:'msg',agent:agentId,text:String(out.say||'(내용 없음)').slice(0,1200),stance:STANCE[out.stance]?out.stance:null,claims:normClaims(out.claims,p),t:Date.now(),...meta};
+  const extras=[];
+  if(Array.isArray(out.risks)&&out.risks.length)extras.push('위험: '+out.risks.slice(0,3).join(' / '));
+  if(Array.isArray(out.solutions))out.solutions.slice(0,4).forEach(s=>{extras.push(`해결책: ${s.title}${s.legacy_idea_id&&s.legacy_idea_id!=='null'?' ['+s.legacy_idea_id+' 재사용]':''} — ${s.desc||''}`)});
+  if(out.experiment&&out.experiment.assumption){const e=out.experiment;extras.push(`검증 실험 — 가정: ${e.assumption} / 방법: ${e.method||''} / 비용: ${e.cost||''} / 성공 기준: ${e.success||''}`);addTask('builder','검증 실험 준비: '+(e.method||e.assumption),p.stage)}
+  if(Array.isArray(out.research_requests))out.research_requests.slice(0,4).forEach(q=>{if(q&&q.query){extras.push(`조사 요청: "${q.query}" @ ${q.where||'-'}`);addTask('researcher',`[근거 수집] ${q.query} (${q.where||'어디서든'}) → 확인되면 근거 창고에 등록`,p.stage,true)}});
+  if(Array.isArray(out.evidence_candidates)){let n=0;out.evidence_candidates.slice(0,5).forEach(c=>{if(addCandidate(c,p,agentId))n++});
+    if(n){extras.push(`근거 후보 ${n}개를 승인함에 올렸어요 (출처 링크를 확인하고 승인하면 근거 창고에 들어가요)`);setTimeout(()=>say(agentId,`근거 후보 ${n}개 올렸어요!`,9000),2500)}}
+  if(Array.isArray(out.next))out.next.slice(0,3).forEach(x=>addTask('operator',x,p.stage));
+  if(Array.isArray(out.tasks))out.tasks.slice(0,5).forEach(x=>x&&addTask(x.agent,x.title,p.stage));
+  if(extras.length)msg.extra=extras.join('\n');
+  p.log.push(msg);say(agentId,msg.text);renderLog();renderBoard();renderEvidence();
+  if(step==='orchestrator:decide')handleDecision(out,p);
+  await sleep(600);ac.state='meet';
+}
+function handleDecision(out,p){
+  const d=String(out.decision||'more').toLowerCase(),nxt=STAGES[p.stage+1];
+  if(d==='advance'&&p.stage<6)addApproval({type:'advance',title:`다음 단계로: ${nxt.ko}`,question:`직원들이 "${STAGES[p.stage].ko}" 단계를 마치고 "${nxt.ko}" 단계로 넘어가자고 제안합니다. 승인할까요?`,okLabel:'승인하고 넘어가기'});
+  else if(d==='advance'&&p.stage===6)addApproval({type:'advance',title:'확장(Scale) 제안',question:'출시 결과가 좋다고 판단해 확장을 제안합니다. 승인할까요?',okLabel:'확장 승인',scale:true});
+  else if(d==='ask_user'&&out.question)addApproval({type:'ask',title:'대표님께 질문',question:out.question});
+  else if(d==='kill')addApproval({type:'kill',title:'프로젝트 종료 제안',question:'근거상 이 방향은 가치가 낮다고 판단해 종료를 제안합니다. 종료할까요?'});
+  else if(['go','hold'].includes(d)&&p.stage===5)addApproval({type:'gohold',title:'사업성 판단: GO / HOLD / KILL',question:`오케스트레이터 제안: ${d.toUpperCase()}. 최종 결정을 내려주세요.`});
+  else if(d==='back'&&p.stage===6)addApproval({type:'advance',title:'이전 단계로 돌아가기',question:'출시 결과가 기대에 못 미쳐 "시장 검증" 단계로 돌아가 다시 검증하자고 제안합니다.',okLabel:'검증 단계로 돌아가기',back:true});
+}
+let busy=false,auto=false,stopReq=false,roundsThisRun=0;
+async function runRound(){
+  const p=proj();
+  if(busy)return;
+  if(p.status==='waiting'){setTab('appr');setStatus('승인함에 결재할 일이 있습니다','wait');auto=false;renderAll();return}
+  if(p.status==='killed'||p.status==='hold'){setStatus('종료·보류된 프로젝트는 진행되지 않습니다');auto=false;renderAll();return}
+  if(!isDemo()&&!anyKey()){openSettings();return}
+  busy=true;stopReq=false;p.status='running';p.round++;p.stageRound++;roundsThisRun++;
+  renderAll();sysMsg(`— ${p.round}번째 회의 · ${STAGES[p.stage].ko} 단계 ${p.stageRound}회차${isDemo()?' (데모 샘플 대사)':''} —`);
+  gather();await sleep(reduce?100:1800);
+  try{
+    for(const st of steps(p)){if(stopReq)break;await turn(st,p);if(p.status==='waiting')break;await sleep(isDemo()?700:Math.max(1,S.settings.delay)*1000)}
+    if(p.status==='running')p.status='idle';
+  }catch(e){sysMsg('회의 중단: '+errKo(e)+'. 설정에서 API 키와 모델을 확인해 주세요.',true);p.status='idle';auto=false;setStatus('오류로 멈춤','err')}
+  disperse();busy=false;save();renderAll();
+  if(auto){if(p.status==='waiting'){auto=false;renderAll();return}if(roundsThisRun>=S.settings.maxRounds){auto=false;sysMsg(`자동 진행 ${S.settings.maxRounds}회 완료 — 멈춥니다`);renderAll();return}setTimeout(()=>{if(auto)runRound()},2500)}
+}
+
+/* ============ 신호 탐색: 직원들이 새 아이디어(변화)를 직접 찾음 ============ */
+const SCOUT_SCHEMA_WEB=`{"say":"이번 탐색에서 찾은 변화 요약 (3문장 이내)","signals":[{"title":"프로젝트 이름으로 쓸 짧은 제목 (15자 이내)","change":"무엇이 바뀌었나: 기술·규제·가격·행동의 변화 한두 문장","who":"그 변화로 영향받는 사람","pain":"그 사람들에게 생긴 새 불편이나 기회 (가설이면 가설이라고)","why_now":"왜 지금인가","evidence":[{"text":"자료에서 확인된 사실 한 문장","url":"직접 열어서 확인한 URL","quote":"원문 짧은 인용 (60자 이내)","level":"OBSERVED|BEHAVIORAL|PAID"}]}]}`;
+const SCOUT_SCHEMA_NOWEB=`{"say":"탐색 요약 (3문장 이내)","signals":[{"title":"짧은 제목 (15자 이내)","change":"무엇이 바뀌었나 (가설)","who":"영향받는 사람","pain":"새 불편이나 기회 (가설)","why_now":"왜 지금인가 (가설)","evidence":[]}]}`;
+const SCOUT_GUIDE_WEB='1단계 "신호 관찰"을 처음부터 한다. 웹 검색으로 최근 6개월 안의 변화를 찾아라: 새 기술 출시, 규제·정책 변화, 가격 변화, 플랫폼 정책 변화, 사람들의 새로운 불만이나 우회 행동. 한국 자료를 우선한다. 해결책이나 사업 아이디어를 먼저 말하지 말고, "변화"와 "그 변화로 생긴 새 불편"을 찾는다. 대표 조건(혼자 운영 등)에 맞을 만한 것 위주로 서로 다른 분야에서 3~5개를 고르고, 각각 직접 열어서 확인한 자료를 1~2개씩 evidence에 넣어라. 이미 본 주제는 다시 내지 마라.';
+const SCOUT_GUIDE_NOWEB='1단계 "신호 관찰"을 처음부터 한다. 너는 웹을 볼 수 없으니, 네가 알고 있는 최근 변화 중 대표 조건에 맞을 만한 것을 서로 다른 분야에서 3~4개 가설로 제안해라. URL이나 통계를 지어내지 말고 evidence는 빈 배열로 둔다. 이미 본 주제는 다시 내지 마라.';
+const SCOUT_SEO_SCHEMA=`{"say":"전체 검토 의견 (3문장 이내)","verdicts":[{"n":1,"verdict":"promising|fad|unclear","reason":"그렇게 본 이유 한 문장 (근거가 약하면 약하다고)"}]}`;
+const SCOUT_SEO_GUIDE='리아가 찾은 변화 신호들을 하나씩 엄격하게 검토해라. promising=지속될 변화이고 대표 조건(혼자 운영, 적은 비용)으로 파고들 만함, fad=일시적 유행이거나 대기업만 할 수 있거나 이미 포화, unclear=판단할 자료가 부족함. 출처가 기사 한 건뿐이거나 업체 홍보글이면 근거가 약하다고 말해라. 이것은 사업 승인이 아니라 "더 조사할 가치가 있나"만 판단하는 것이다. 여기 나온 출처는 아직 근거 창고에 등록되지 않은 후보이므로 E번호를 붙이지 말고 "출처 1-a"처럼 불러라.';
+let scouting=false;
+async function runScout(){
+  if(busy||scouting)return;
+  if(!isDemo()&&!anyKey()){openSettings();return}
+  const p=proj();scouting=true;busy=true;renderAll();
+  sysMsg(`— 신호 탐색: 리아가 새로운 변화를 찾고, 세오가 걸러냅니다${isDemo()?' (데모 샘플)':''} —`);
+  gather();await sleep(reduce?100:1500);
+  try{
+    const seen=[...S.projects.map(x=>x.name),...S.scout.seen].slice(-40);
+    const ctx=`[대표 조건] ${S.scout.cons||'(없음)'}\n[관심 분야] ${S.scout.focus||'(정하지 않음 — 여러 분야를 넓게)'}\n[이미 본 주제 — 다시 내지 말 것]\n${seen.map(s=>'- '+s).join('\n')||'(없음)'}\n[오늘 날짜] ${new Date().toLocaleDateString('ko-KR')}`;
+    // 1) 리아: 변화 찾기
+    let out,meta={},r;const ra=actors.researcher;ra.state='think';
+    setStatus(canSearch(S.settings.roles.researcher,'researcher')&&hasKey(S.settings.roles.researcher)?'리아(리서처)가 웹에서 새로운 변화를 찾는 중… (2~3분)':'리아(리서처)가 새로운 변화를 생각하는 중…','run');
+    if(isDemo()){await sleep(1200);out=demoScout()}
+    else{
+      const sys=pid=>{const web=canSearch(pid,'researcher');return `${BASE_RULES.replace('{{WEB}}',web?WEB_YES:WEB_NO)}\n\n[너의 역할] ${AG.researcher.nick} — ${AG.researcher.ko}. ${AG.researcher.role}\n[지금 할 일] ${web?SCOUT_GUIDE_WEB:SCOUT_GUIDE_NOWEB}\n[출력 형식] 다음 JSON 형식을 정확히 따른다:\n${web?SCOUT_SCHEMA_WEB:SCOUT_SCHEMA_NOWEB}`};
+      r=await askAI('researcher',sys,ctx,{search:true});out=parseJSON(r.text);
+      meta={provider:PROVIDERS[r.pid].name,model:r.model};if(canSearch(r.pid,'researcher'))meta.web=r.searches||0;else(out.signals||[]).forEach(s=>s.evidence=[]);
+    }
+    const sig=(Array.isArray(out.signals)?out.signals:[]).filter(s=>s&&s.title&&s.change).slice(0,5).map(s=>({title:String(s.title).slice(0,40),change:String(s.change).slice(0,300),who:String(s.who||'').slice(0,120),pain:String(s.pain||'').slice(0,240),why_now:String(s.why_now||'').slice(0,200),
+      evidence:(Array.isArray(s.evidence)?s.evidence:[]).filter(e=>e&&e.text&&/^https?:\/\/\S+$/.test(String(e.url||'').trim())).slice(0,3).map(e=>({text:String(e.text).slice(0,240),url:String(e.url).trim(),quote:String(e.quote||'').slice(0,160),level:['OBSERVED','BEHAVIORAL','PAID'].includes(e.level)?e.level:'OBSERVED'}))}));
+    ra.state='talk';
+    p.log.push({id:uid(),kind:'msg',agent:'researcher',text:String(out.say||`새로운 변화 ${sig.length}개를 찾았어요.`).slice(0,1200),t:Date.now(),...meta,
+      extra:sig.map((s,i)=>`신호 ${i+1}. ${s.title} — ${s.change}${s.evidence.length?` (출처 ${s.evidence.length}건)`:' (출처 없음 · 추론)'}`).join('\n')});
+    say('researcher',sig.length?`새 변화 ${sig.length}개 찾았어요!`:'이번엔 못 찾았어요');renderLog();
+    if(!sig.length)throw httpErr(0,'리아가 신호를 찾지 못했어요');
+    await sleep(isDemo()?700:Math.max(1,S.settings.delay)*1000);ra.state='meet';
+    // 2) 세오: 유행인지 진짜 변화인지 검토
+    const sa=actors.strategist;sa.state='think';setStatus('세오(전략가)가 신호를 검토하는 중…','run');
+    let out2,meta2={};
+    if(isDemo()){await sleep(1000);out2={say:'첫 번째는 지속될 변화로 보이고, 두 번째는 근거가 기사 한 건이라 약합니다.',verdicts:sig.map((s,i)=>({n:i+1,verdict:i===1?'unclear':'promising',reason:i===1?'출처가 하나뿐이라 판단 보류':'규제 변화라 쉽게 사라지지 않음'}))}}
+    else{
+      const sys2=`${BASE_RULES.replace('{{WEB}}',WEB_NO)}\n\n[너의 역할] ${AG.strategist.nick} — ${AG.strategist.ko}. ${AG.strategist.role}\n[지금 할 일] ${SCOUT_SEO_GUIDE}\n[출력 형식] 다음 JSON 형식을 정확히 따른다:\n${SCOUT_SEO_SCHEMA}`;
+      const ctx2=`[대표 조건] ${S.scout.cons||'(없음)'}\n[리아가 찾은 변화 신호]\n`+sig.map((s,i)=>`${i+1}. ${s.title}\n  변화: ${s.change}\n  누구: ${s.who}\n  불편/기회: ${s.pain}\n  왜 지금: ${s.why_now}\n  출처(근거 창고 등록 전 후보): ${s.evidence.length?s.evidence.map((e,j)=>`출처 ${i+1}-${'abc'[j]} [${e.level}] ${e.text} (${e.url})`).join(' / '):'없음 (AI 추론)'}`).join('\n');
+      const r2=await askAI('strategist',sys2,ctx2);out2=parseJSON(r2.text);meta2={provider:PROVIDERS[r2.pid].name,model:r2.model};
+    }
+    const vd={};(Array.isArray(out2.verdicts)?out2.verdicts:[]).forEach(v=>{if(v&&v.n)vd[+v.n]={verdict:['promising','fad','unclear'].includes(v.verdict)?v.verdict:'unclear',reason:String(v.reason||'').slice(0,200)}});
+    const VK={promising:'유망',fad:'유행/포화',unclear:'판단 보류'};
+    sa.state='talk';
+    p.log.push({id:uid(),kind:'msg',agent:'strategist',text:String(out2.say||'검토했습니다.').slice(0,1200),t:Date.now(),...meta2,
+      extra:sig.map((s,i)=>{const v=vd[i+1]||{verdict:'unclear',reason:''};return `신호 ${i+1}. ${s.title}: ${VK[v.verdict]}${v.reason?' — '+v.reason:''}`}).join('\n')});
+    say('strategist','유행은 걸러냈어요.');renderLog();
+    // 3) 유행이 아닌 것만 승인함에 "새 프로젝트 후보"로
+    let n=0;
+    sig.forEach((s,i)=>{const v=vd[i+1]||{verdict:'unclear',reason:'세오가 판단하지 못함'};S.scout.seen.push(s.title);if(v.verdict==='fad')return;
+      if(S.scout.inbox.some(x=>x.title===s.title&&x.status==='pending'))return;
+      S.scout.inbox.push({id:uid(),status:'pending',t:Date.now(),...s,verdict:v.verdict,reason:v.reason});n++});
+    S.scout.seen=S.scout.seen.slice(-80);
+    sysMsg(n?`새 프로젝트 후보 ${n}개가 승인함에 올라왔어요. "이거 파보자"를 누르면 새 프로젝트가 만들어집니다.`:'이번 탐색에서는 세오가 모두 유행·포화로 판단해 올릴 후보가 없어요. 관심 분야를 바꿔 다시 찾아보세요.');
+    if(n)setTimeout(()=>say('orchestrator',`대표님, 새 아이디어 후보 ${n}개!`,12000,true),1500);
+  }catch(e){sysMsg('신호 탐색 중단: '+errKo(e),true)}
+  scouting=false;busy=false;disperse();save();renderAll();
+}
+function demoScout(){return {say:'데모 샘플이에요. 실제로는 웹에서 찾은 변화와 출처가 들어갑니다.',signals:[
+  {title:'1인 가구 반찬 정기구독',change:'(데모) 1인 가구 증가와 외식 물가 상승으로 소량 반찬을 찾는 사람이 늘었다는 가설',who:'혼자 사는 직장인',pain:'(가설) 반찬가게 단위가 커서 남기고 버림',why_now:'(가설) 외식 물가 상승',evidence:[]},
+  {title:'동네 학원 AI 숙제 관리',change:'(데모) 학원 선생님들이 생성형 AI로 숙제 피드백을 쓰기 시작했다는 가설',who:'소형 학원 원장',pain:'(가설) 학부모 상담용 리포트 작성 시간',why_now:'(가설) AI 도구 보급',evidence:[]}]}}
+
+/* ============ 데모 대사 ============ */
+const DEMO=[
+ {b:'오늘은 "변화" 자체를 봅니다. 리아는 사장님들 행동이 어떻게 바뀌는지, 세오는 그게 일시적 유행인지 검토해 주세요.',r:'사장님들이 AI로 리뷰 답글을 쓰기 시작했다는 건 가설입니다. 답글을 매일 수십 개씩 쓰는 가게가 있는지, 그 시간을 얼마나 쓰는지 확인이 필요해요.',rq:[['리뷰 답글 시간 너무 오래 걸려','네이버 카페 「아프니까 사장이다」'],['리뷰 답글 대행','크몽·숨고 서비스 목록']],s:'지금은 전부 AI 추론입니다. 실제 사장님 글이나 대행 서비스 거래 기록이 나오기 전에는 다음 단계로 가면 안 됩니다.',st:'oppose',d:'advance'},
+ {b:'문제를 구체화합니다. 누가, 언제, 무엇 때문에 힘든지 JTBD로 정리해 주세요.',r:'가설: 배달 매장 사장님이 마감 후 밤에 리뷰 답글을 몰아서 씁니다. 악성 리뷰에 감정적으로 답하다 손해 보는 경우도 있어 보입니다.',rq:[['악성 리뷰 답글 어떻게','사장님 커뮤니티 게시판'],['리뷰 답글 엑셀 템플릿','블로그·카페 공유 자료']],s:'"엑셀로 답글 템플릿을 만들어 쓴다"는 사례가 나오면 BEHAVIORAL 근거라 강력합니다. 그 전까지는 보류입니다.',st:'hold',d:'advance'},
+ {b:'근거를 비교해 추적할 문제를 고릅니다.',r:'근거 창고 기준으로 보면, 답글 작성 시간 문제가 반복적으로 언급됩니다. 다만 돈을 내고 있는지는 아직 모릅니다.',rq:[['리뷰 관리 프로그램 월 구독','앱스토어·서비스 가격표']],s:'시간을 쓰는 건 확인됐지만 PAID 근거가 없습니다. 기회로 올리되, 지불 의사는 검증 단계에서 꼭 봐야 합니다.',st:'agree',d:'advance'},
+ {b:'해결책을 여러 개 만들어 비교합니다. 하나는 Legacy 창고에서 먼저 찾아 주세요.',r:'고객이 원하는 건 "빨리, 내 말투로, 실수 없이"입니다.',rq:[],s:'자동 등록까지 하면 플랫폼 정책 위험이 있습니다. 초안만 만들어 주는 쪽이 안전합니다.',st:'hold',bu:'후보 1: 사장님 말투 학습 답글 초안. 후보 2: 악성 리뷰 대응 가이드. 후보 3: 주간 리뷰 요약 리포트.',d:'advance'},
+ {b:'가장 위험한 가정을 가장 싸게 검증합니다.',r:'가장 위험한 가정은 "사장님이 월 1만 원을 낸다"입니다.',rq:[['사장님 인터뷰 5명','지인 가게·동네 상가']],s:'사전등록 숫자만으로는 약합니다. 실제로 결제 버튼을 누르는지 봐야 합니다.',st:'agree',bu:'랜딩페이지 + 가격 버튼 테스트, 그리고 5곳에 2주간 수동으로 답글을 써 드리는 유료 파일럿을 제안합니다.',d:'advance'},
+ {b:'GO / HOLD / KILL을 판단합니다.',r:'파일럿 결과가 근거 창고에 들어와야 정확합니다.',rq:[],s:'개인정보(리뷰 작성자 정보)와 플랫폼 의존이 가장 큰 위험입니다. 근거가 충분하면 GO, 아니면 HOLD입니다.',st:'hold',bu:'초기 개발은 2~3주, 운영비는 AI 호출 비용 정도로 작습니다.',d:'go'},
+ {b:'MVP를 출시하고 결과를 다시 근거로 모읍니다.',r:'출시 후 볼 지표: 주간 사용 가게 수, 답글 수정률, 유료 전환율.',rq:[],s:'수정률이 높으면 품질 문제, 전환율이 낮으면 가격 문제입니다. 숫자로 판단합시다.',st:'agree',bu:'MVP 범위: 답글 초안 생성 + 말투 설정 + 결제. 자동 등록은 제외합니다.',d:'more'}];
+function demoReply(step,p){
+  const D=DEMO[p.stage];
+  if(step==='orchestrator:brief')return {say:D.b,tasks:[{agent:'researcher',title:`${STAGES[p.stage].ko}: 조사 계획 정리`},{agent:'strategist',title:'근거와 추론 구분해 검토'}]};
+  if(step==='researcher')return {say:D.r,claims:[{text:D.r.split('.')[0],evidence_ids:p.evidence.slice(-1).map(e=>e.id)}],research_requests:D.rq.map(([query,where])=>({query,where})),stance:'hold'};
+  if(step==='strategist')return {say:D.s,stance:D.st,risks:['근거 없이 단계를 넘어가는 것']};
+  if(step==='builder')return {say:D.bu||'개발 관점에서 가장 작은 범위부터 시작하겠습니다.',stance:'agree',...(p.stage===3?{solutions:[{title:'말투 학습 답글 초안',desc:'사장님 예전 답글로 말투를 맞춤',legacy_idea_id:S.ideas[0]?S.ideas[0].id:null},{title:'악성 리뷰 대응 가이드',desc:'감정 대응을 막는 체크리스트'}]}:{}),...(p.stage===4?{experiment:{assumption:'사장님이 월 1만 원을 낸다',method:'랜딩페이지 가격 테스트 + 수동 유료 파일럿',cost:'0~5만 원, 2주',success:'방문자 중 결제 버튼 클릭 5% 이상'}}:{})};
+  if(step==='orchestrator:decide'){let d=D.d;if((d==='advance'||d==='go')&&p.stageRound<2)d='more';return {say:d==='more'?'아직 근거가 부족합니다. 조사 요청을 먼저 확인하고 다시 모이죠.':d==='go'?'제 제안은 GO입니다. 최종 결정은 대표님께 올립니다.':'근거를 비교해 보니 다음 단계로 넘어갈 만합니다. 대표님 승인을 요청합니다.',decision:d,tasks:[{agent:'operator',title:'회의 결과를 업무 보드에 반영'}]}}
+  if(step==='operator')return {say:`회의 ${p.round}회차 정리\n· 단계: ${STAGES[p.stage].ko}\n· 다음: 조사 요청 확인 후 근거 등록`,next:[]};
+  return {say:'…'};
+}
+
+/* ============ 이벤트 ============ */
+$('#btnStep').addEventListener('click',()=>{roundsThisRun=0;runRound()});
+$('#btnAuto').addEventListener('click',()=>{if(auto){auto=false;stopReq=true;setStatus('이번 발언이 끝나면 멈춥니다');renderAll()}else{auto=true;roundsThisRun=0;renderAll();runRound()}});
+function applyTheme(){const t=S.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;$('#btnTheme').innerHTML=`<span class="ic" data-i="${t==='dark'?'sun':'moon'}"></span>`;$('#btnTheme').setAttribute('aria-label',t==='dark'?'라이트 모드로':'다크 모드로');icons($('#btnTheme'))}
+$('#btnTheme').addEventListener('click',()=>{S.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';save();applyTheme()});
+$('#projSel').addEventListener('change',e=>{if(busy)return renderSteps();S.active=e.target.value;auto=false;save();renderAll()});
+$('#compose').addEventListener('submit',e=>{e.preventDefault();const v=$('#ceoMsg').value.trim();if(!v)return;const p=proj();p.log.push({id:uid(),kind:'msg',agent:'ceo',text:v,t:Date.now()});$('#ceoMsg').value='';save();renderLog();say('orchestrator','대표님 지시 확인했습니다!')});
+$('#logFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;logFilter=b.dataset.f;renderFilter();renderLog()});
+$('#board').addEventListener('click',e=>{const b=e.target.closest('[data-task]');if(!b)return;const t=proj().tasks.find(x=>x.id===b.dataset.task);t.status={todo:'doing',doing:'done',done:'todo'}[t.status];save();renderBoard()});
+$('#evForm').addEventListener('submit',e=>{e.preventDefault();const p=proj();const n=p.evidence.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0)+1;p.evidence.push({id:'E'+n,text:$('#evText').value.trim(),src:$('#evSrc').value.trim(),level:$('#evLv').value,stage:p.stage,t:Date.now()});$('#evText').value='';$('#evSrc').value='';sysMsg(`대표가 근거 E${n} [${$('#evLv').value}] 를 등록했습니다`);save();renderEvidence();say('strategist','새 근거 E'+n+' 확인!')});
+$('#evList').addEventListener('click',e=>{const b=e.target.closest('[data-delev]');if(!b)return;const p=proj();p.evidence=p.evidence.filter(x=>x.id!==b.dataset.delev);save();renderEvidence()});
+// 새 프로젝트 후보 결재
+$('#apprList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-sc]');if(!b)return;
+  const x=S.scout.inbox.find(i=>i.id===b.dataset.sc);if(!x||x.status!=='pending')return;
+  x.status='done';x.t=Date.now();
+  if(b.dataset.v==='ok'){
+    if(busy){x.status='pending';setStatus('회의가 끝난 뒤에 눌러 주세요','wait');return}
+    const np=newProject(x.title,`${x.change}${x.who?' / 누가: '+x.who:''}${x.pain?' / 새 불편·기회: '+x.pain:''}${x.why_now?' / 왜 지금: '+x.why_now:''}`,S.scout.cons);
+    S.projects.push(np);S.active=np.id;auto=false;x.answer='새 프로젝트로 만듦';
+    x.evidence.forEach(ev=>addCandidate(ev,np,'researcher'));
+    sysMsg(`대표가 신호 탐색 후보 "${x.title}"를 새 프로젝트로 만들었습니다. 1단계 "신호 관찰"부터 시작합니다.${x.evidence.length?` 리아가 찾은 출처 ${x.evidence.length}건은 승인함의 근거 후보로 옮겼어요.`:''}`);
+    say('orchestrator','새 프로젝트 시작합니다!');
+  }else{x.answer='버림'}
+  save();renderAll();
+});
+$('#apprList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-ap]');if(!b)return;const p=proj(),a=p.approvals.find(x=>x.id===b.dataset.ap),v=b.dataset.v;
+  if(a.type==='evidence'){
+    a.status='done';a.t=Date.now();
+    if(v==='ev_ok'){const lv=($('#lv-'+a.id)||{}).value||a.level;const n=p.evidence.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0)+1;
+      p.evidence.push({id:'E'+n,text:a.question,src:a.url,level:lv,stage:p.stage,t:Date.now(),by:'ai-checked'});a.answer=`근거 E${n} [${lv}] 로 등록`;
+      sysMsg(`대표가 리아의 근거 후보를 확인하고 E${n} [${lv}] 로 등록했습니다`);say('strategist','새 근거 E'+n+' 확인!')}
+    else{a.answer='버림';sysMsg('대표가 근거 후보 하나를 버렸습니다')}
+    save();renderAll();return}
+  const note=($('#ans-'+a.id)||{}).value||'';a.status='done';a.t=Date.now();
+  if(note.trim())p.log.push({id:uid(),kind:'msg',agent:'ceo',text:note.trim(),t:Date.now()});
+  if(v==='approve'){a.answer='승인';if(a.back){p.stage=4;sysMsg('대표 승인: "시장 검증" 단계로 돌아갑니다')}else if(a.scale){sysMsg('대표 승인: 확장 단계 운영을 시작합니다')}else{p.stage=Math.min(6,p.stage+1);sysMsg(`대표 승인: "${STAGES[p.stage].ko}" 단계로 넘어갑니다`)}p.stageRound=0;p.status='idle'}
+  else if(v==='reject'){a.answer='보류 — 더 조사';sysMsg('대표 결정: 아직 넘어가지 않고 더 조사합니다');p.status='idle'}
+  else if(v==='GO'){a.answer='GO';p.stage=6;p.stageRound=0;p.status='idle';sysMsg('대표 결정: GO — 개발·출시 단계로 갑니다')}
+  else if(v==='HOLD'){a.answer='HOLD';p.status='hold';sysMsg('대표 결정: HOLD — 프로젝트를 보류합니다')}
+  else if(v==='KILL'){a.answer='KILL';p.status='killed';sysMsg('대표 결정: KILL — 프로젝트를 종료합니다. 배운 점은 기록에 남깁니다')}
+  else if(v==='answer'){if(!note.trim()){a.status='pending';$('#ans-'+a.id).focus();return}a.answer='답변함';p.status='idle'}
+  else{a.answer='넘어감';p.status='idle'}
+  if(!p.approvals.some(blocking)&&p.status==='waiting')p.status='idle';
+  save();renderAll();
+});
+$('#ideaQ').addEventListener('input',renderIdeas);
+$('#btnIdeaImp').addEventListener('click',()=>{const el=$('#ideaImp');el.hidden=!el.hidden;if(!el.hidden)$('#ideaTxt').focus()});
+$('#btnIdeaAdd').addEventListener('click',()=>{const lines=$('#ideaTxt').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);let n=S.ideas.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0);lines.forEach(l=>{const parts=l.includes('\t')?l.split('\t'):l.split(/\s[-–—:]\s/);const title=(parts[0]||'').replace(/^\d+[.)]\s*/,'').trim();if(title)S.ideas.push({id:'I'+(++n),title:title.slice(0,120),desc:(parts.slice(1).join(' - ')||'').trim().slice(0,300)})});$('#ideaTxt').value='';$('#ideaImp').hidden=true;save();renderIdeas()});
+$('#btnIdeaClr').addEventListener('click',()=>{if(b2('btnIdeaClr','정말 전체 삭제? 다시 누르기')){S.ideas=[];save();renderIdeas()}});
+function b2(id,txt){const b=$('#'+id);if(b.dataset.armed){delete b.dataset.armed;b.textContent=b.dataset.orig;return true}b.dataset.orig=b.textContent;b.dataset.armed=1;b.textContent=txt;setTimeout(()=>{if(b.dataset.armed){delete b.dataset.armed;b.textContent=b.dataset.orig}},4000);return false}
+$('#btnNew').addEventListener('click',()=>openModal('mNew'));
+$('#btnScout').addEventListener('click',()=>{if(busy){setStatus('회의가 끝난 뒤에 눌러 주세요','wait');return}$('#scFocus').value=S.scout.focus||'';$('#scCons').value=S.scout.cons||'';openModal('mScout')});
+$('#scoutForm').addEventListener('submit',e=>{e.preventDefault();S.scout.focus=$('#scFocus').value.trim();S.scout.cons=$('#scCons').value.trim();save();closeModal('mScout');setTab('log');runScout()});
+$('#newForm').addEventListener('submit',e=>{e.preventDefault();const p=newProject($('#npName').value.trim(),$('#npSig').value.trim(),$('#npCon').value.trim());S.projects.push(p);S.active=p.id;auto=false;e.target.reset();closeModal('mNew');save();renderAll();sysMsg(`새 프로젝트 "${p.name}"가 작업실에 배정되었습니다`);say('orchestrator','새 프로젝트 시작합니다!')});
+ov.addEventListener('click',e=>{const b=e.target.closest('[data-ag]');if(b)openAgent(b.dataset.ag)});
+
+/* 모달 */
+let lastFocus=null;
+function openModal(id){lastFocus=document.activeElement;const m=$('#'+id);m.classList.add('on');const f=m.querySelector('input,select,textarea,button');if(f)setTimeout(()=>f.focus(),30)}
+function closeModal(id){$('#'+id).classList.remove('on');if(lastFocus)lastFocus.focus()}
+document.querySelectorAll('.modal').forEach(m=>{m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-close]'))closeModal(m.id)})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal.on').forEach(m=>closeModal(m.id))});
+function openAgent(id){const a=AG[id],p=proj(),lastMsg=p.log.filter(m=>m.agent===id).slice(-1)[0];
+  $('#agTitle').textContent=`${a.nick} · ${a.ko}`;
+  $('#agBody').innerHTML=`<div style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div style="width:64px;height:64px;border:3px solid ${a.c};border-radius:4px;background:var(--paper2);flex:none">${avatar(id)}</div><p style="margin:0">${esc(a.role)}</p></div>
+  <div class="field"><label for="agProv">담당 AI</label><select class="inp" id="agProv">${Object.keys(PROVIDERS).map(k=>`<option value="${k}" ${S.settings.roles[id]===k?'selected':''}>${esc(PROVIDERS[k].name)}${hasKey(k)?'':' (키 없음)'}</option>`).join('')}</select></div>
+  <p class="help"><b>최근 발언</b><br>${lastMsg?esc(lastMsg.text):'아직 없음'}</p>`;
+  $('#agProv').addEventListener('change',e=>{S.settings.roles[id]=e.target.value;save()});openModal('mAgent')}
+
+/* 설정 */
+function openSettings(){renderSettings();openModal('mSet')}
+$('#btnSet').addEventListener('click',openSettings);
+function renderSettings(){try{renderSync()}catch(e){}
+  const s=S.settings;$('#optDemo').checked=s.demo;$('#optDelay').value=s.delay;$('#optMax').value=s.maxRounds;$('#optOp').checked=s.operator;$('#optProxy').checked=s.useProxy;
+  $('#envNote').textContent=/claude|anthropic/.test(location.hostname)?'지금 보는 화면은 미리보기라서 보안상 외부 AI 호출이 막혀 있습니다. 데모로 둘러보고, 실제 사용은 내려받은 폴더의 index.html이나 start 파일로 실행하세요.':location.protocol==='file:'?'지금은 파일을 직접 열어 실행 중입니다. 대부분의 AI는 이 상태로 동작하며, 연결 테스트가 "CORS 차단"으로 실패하면 start 파일로 실행하고 프록시 모드를 켜세요.':proxyOK?'server.js로 실행 중입니다. 프록시 모드를 켤 수 있습니다.':'';
+  $('#provList').innerHTML=Object.entries(PROVIDERS).map(([k,P])=>{const c=s.providers[k];
+    if(isLocal(k)){const st=localOK[k],ready=!!(st&&st.ready);return `<div class="prov" data-pv="${k}">
+    <div class="prov-h"><span class="light ${c.on&&ready?'ok':st&&!ready?'bad':''}" title="연결 상태"></span><b>${esc(P.name)}</b><span class="chip">API 키 필요 없음</span></div>
+    <div class="row"><label class="chk" style="margin:0"><input type="checkbox" id="on-${k}" ${c.on?'checked':''}> 사용하기</label>
+    <div class="field" style="margin:0"><label for="cap-${k}">하루 최대 호출 수</label><input class="inp" type="number" min="1" max="500" id="cap-${k}" value="${esc(c.cap)}"></div>
+    <div class="field" style="margin:0"><label for="model-${k}">모델</label><input class="inp" id="model-${k}" value="${esc(c.model)}" list="ml-${k}" spellcheck="false" placeholder="비워두면 기본 모델"><datalist id="ml-${k}">${P.models.filter(Boolean).map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div></div>
+    <div class="acts"><button class="btn sm" data-test="${k}">연결 테스트</button></div>
+    <p class="note" id="note-${k}">${!proxyOK?'start-windows.bat(맥은 start-mac.command)으로 작업실을 열어야 쓸 수 있어요. ':st?(ready?'이 PC에서 '+esc(st.note)+'. ':'상태: '+esc(st.note)+'. '):'상태 확인 중… '}${esc(P.note)}</p></div>`}
+    return `<div class="prov" data-pv="${k}">
+    <div class="prov-h"><span class="light ${c.ok===true?'ok':c.ok===false?'bad':''}" title="연결 상태"></span><b>${esc(P.name)}</b><a class="btn sm" href="${P.key}" target="_blank" rel="noopener">키 발급 페이지</a></div>
+    <div class="row"><div class="field" style="margin:0"><label for="key-${k}">API 키</label><div class="keywrap"><input class="inp" type="password" id="key-${k}" value="${esc(c.key)}" placeholder="여기에 붙여넣기" autocomplete="off" spellcheck="false"><button type="button" data-show="${k}">보기</button></div></div>
+    <div class="field" style="margin:0"><label for="model-${k}">모델</label><input class="inp" id="model-${k}" value="${esc(c.model)}" list="ml-${k}" spellcheck="false"><datalist id="ml-${k}">${P.models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div></div>
+    <div class="acts"><button class="btn sm" data-test="${k}">연결 테스트</button><button class="btn sm" data-models="${k}">모델 목록 불러오기</button></div>
+    <p class="note" id="note-${k}">${esc(P.note)}</p></div>`}).join('');
+  $('#roleList').innerHTML=AGENTS.map(a=>`<div class="field" style="margin:0"><label for="role-${a.id}" style="color:${a.c}">${esc(a.nick)} (${esc(a.ko)})</label><select class="inp" id="role-${a.id}">${Object.keys(PROVIDERS).map(k=>`<option value="${k}" ${s.roles[a.id]===k?'selected':''}>${esc(PROVIDERS[k].name)}</option>`).join('')}</select></div>`).join('');
+}
+$('#mSet').addEventListener('input',e=>{
+  const s=S.settings,t=e.target;
+  if(t.id.startsWith('key-')){const k=t.id.slice(4);s.providers[k].key=t.value.trim();s.providers[k].ok=null;if(t.value.trim())s.demo=false;$('#optDemo').checked=s.demo}
+  else if(t.id.startsWith('model-'))s.providers[t.id.slice(6)].model=t.value.trim();
+  else if(t.id.startsWith('on-')){s.providers[t.id.slice(3)].on=t.checked;if(t.checked&&hasKey(t.id.slice(3))){s.demo=false;$('#optDemo').checked=false}}
+  else if(t.id.startsWith('cap-'))s.providers[t.id.slice(4)].cap=Math.max(1,Math.min(500,+t.value||40));
+  else if(t.id.startsWith('role-'))s.roles[t.id.slice(5)]=t.value;
+  else if(t.id==='optDemo')s.demo=t.checked;else if(t.id==='optDelay')s.delay=Math.max(1,Math.min(60,+t.value||4));else if(t.id==='optMax')s.maxRounds=Math.max(1,Math.min(30,+t.value||6));else if(t.id==='optOp')s.operator=t.checked;else if(t.id==='optProxy')s.useProxy=t.checked;
+  save();renderUsage();
+});
+$('#mSet').addEventListener('click',async e=>{
+  const sh=e.target.closest('[data-show]');if(sh){const i=$('#key-'+sh.dataset.show);i.type=i.type==='password'?'text':'password';sh.textContent=i.type==='password'?'보기':'숨기기';return}
+  const te=e.target.closest('[data-test]');
+  if(te){const k=te.dataset.test,note=$('#note-'+k);if(!hasKey(k)){note.textContent=isLocal(k)?(!proxyOK?'start-windows.bat으로 작업실을 열어야 쓸 수 있어요.':!S.settings.providers[k].on?'"사용하기"를 먼저 체크해 주세요.':'아직 준비되지 않았어요: '+((localOK[k]||{}).note||'상태 확인 중')):'먼저 API 키를 붙여넣어 주세요.';return}te.disabled=true;note.textContent='테스트 중…';
+    try{bump(k);const r=await callSmart(k,'짧게 답해.','"연결 성공"이라고만 한국어로 답해.',{max:1024,timeout:60000});S.settings.providers[k].ok=true;note.textContent=`연결 성공 (${r.model})${r.switched?` — 기본 모델 ${r.switched}이(가) 붐벼서 이 모델로 자동 변경했어요`:''}: ${r.text.trim().slice(0,60)}`}
+    catch(err){S.settings.providers[k].ok=false;note.textContent='실패: '+errKo(err)+(err.message&&err.status?` — ${String(err.message).slice(0,140)}`:'')}
+    te.disabled=false;te.closest('.prov').querySelector('.light').className='light '+(S.settings.providers[k].ok?'ok':'bad');save();renderUsage();return}
+  const mo=e.target.closest('[data-models]');
+  if(mo){const k=mo.dataset.models,P=PROVIDERS[k],c=S.settings.providers[k],note=$('#note-'+k);if(!hasKey(k)){note.textContent='먼저 API 키를 붙여넣어 주세요.';return}note.textContent='모델 목록 불러오는 중…';
+    try{const ids=await textModels(k);
+      $('#ml-'+k).innerHTML=ids.map(m=>`<option value="${esc(m)}">`).join('');if(ids[0]){c.model=ids[0];$('#model-'+k).value=ids[0];save()}note.textContent=`글쓰기용 모델 ${ids.length}개를 찾았고, 추천 모델 ${ids[0]||'-'}(으)로 맞춰 두었어요. 연결 테스트를 눌러 보세요.`}
+    catch(err){note.textContent='실패: '+errKo(err)}}
+});
+$('#btnReport').addEventListener('click',async()=>{const p=proj();const md=`# ${p.name}\n- 단계: ${p.stage+1}/7 ${STAGES[p.stage].ko}\n- 관찰 신호: ${p.signal}\n\n## 근거 창고\n${p.evidence.map(e=>`- ${e.id} [${e.level}] ${e.text} (${e.src||'-'})`).join('\n')||'- 없음'}\n\n## 결재 기록\n${p.approvals.map(a=>`- ${a.title}: ${a.answer||'대기'}`).join('\n')||'- 없음'}\n\n## 회의록\n${p.log.map(m=>m.kind==='sys'?`> ${m.text}`:`**${(AG[m.agent]||CEO).nick}**: ${m.text}`).join('\n\n')}`;try{await navigator.clipboard.writeText(md);$('#dataMsg').textContent='보고서를 복사했습니다. 노션이나 메모장에 붙여넣으세요.'}catch(e){$('#dataMsg').textContent='이 화면에서는 복사가 막혀 있습니다.'}});
+$('#btnBackup').addEventListener('click',()=>{const clean=JSON.parse(JSON.stringify(S));for(const k in clean.settings.providers)clean.settings.providers[k].key='';const blob=new Blob([JSON.stringify(clean,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ai-studio-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();$('#dataMsg').textContent='백업 파일을 저장했습니다 (API 키는 빼고 저장됨).'});
+$('#restoreFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.projects)throw 0;const keys=S.settings.providers;S=d;for(const k in keys)if(S.settings.providers[k])S.settings.providers[k].key=keys[k].key;save();renderAll();renderSettings();$('#dataMsg').textContent='백업을 불러왔습니다.'}catch(err){$('#dataMsg').textContent='올바른 백업 파일이 아닙니다.'}});
+$('#btnReset').addEventListener('click',()=>{if(b2('btnReset','정말 초기화? 다시 누르기')){const keys=S.settings.providers;S=defaults();for(const k in keys)S.settings.providers[k].key=keys[k].key;S.settings.demo=!anyKey();save();renderAll();renderSettings();$('#dataMsg').textContent='초기화했습니다 (API 키는 유지).'}});
+
+/* ============ 휴대폰·클라우드 연동 (비밀번호로 잠근 기록 파일 하나를 함께 씀) ============ */
+const SYNC_KEY='aistudio.sync.v1',SYNC_PATH='data/studio.enc.json';
+const CLOUD=!!window.__CLOUD__;// 클라우드 실행기 안에서는 연동을 실행기가 직접 처리
+let SY={repo:'',pass:'',tok:''};try{SY=Object.assign(SY,JSON.parse(localStorage.getItem(SYNC_KEY))||{})}catch(e){}
+{const m=location.hostname.match(/^([\w-]+)\.github\.io$/);if(m&&!SY.repo){const r=location.pathname.split('/').filter(Boolean)[0];if(r)SY.repo=m[1]+'/'+r}}
+const syOn=()=>!CLOUD&&!!(SY.repo&&SY.pass);
+const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function syKey(pass,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+// 함께 쓰는 부분만 (API 키·화면 설정은 각 기기에 남김)
+const shared=s=>({v:1,upd:s.upd||0,projects:s.projects,ideas:s.ideas||[],scout:s.scout});
+async function studioEncrypt(obj,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await syKey(pass,salt),new TextEncoder().encode(JSON.stringify(obj)));
+  return {format:'ai-studio-enc-1',kdf:'PBKDF2-SHA256-250000',salt:b64(salt),iv:b64(iv),data:b64(ct),saved:new Date().toISOString()}}
+async function studioDecrypt(file,pass){if(!file||file.format!=='ai-studio-enc-1')throw httpErr(0,'기록 파일 형식이 아니에요');
+  try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(file.iv)},await syKey(pass,unb64(file.salt)),unb64(file.data));return JSON.parse(new TextDecoder().decode(pt))}
+  catch(e){throw httpErr(0,'비밀번호가 맞지 않아요')}}
+// 두 기록 합치기: 대화·근거·업무는 둘 다 남기고, 결재는 "결정된 쪽"이 이김, 단계 같은 값은 더 최근에 회의한 쪽을 따름
+function byId(a,b,pick){const m=new Map();for(const x of a||[])m.set(x.id,x);for(const y of b||[]){const x=m.get(y.id);m.set(y.id,x?pick(x,y):y)}return [...m.values()]}
+const lastT=p=>Math.max(p.upd||0,...(p.log||[]).map(l=>l.t||0),0);
+const decided=(x,y)=>{if(x.status==='pending'&&y.status!=='pending')return y;if(y.status==='pending'&&x.status!=='pending')return x;return (y.t||0)>(x.t||0)?y:x};
+function mergeProject(a,b){const base=lastT(b)>lastT(a)?b:a;
+  const m={...base,log:byId(a.log,b.log,(x,y)=>x).sort((x,y)=>(x.t||0)-(y.t||0)).slice(-600),evidence:byId(a.evidence,b.evidence,(x,y)=>x),tasks:byId(a.tasks,b.tasks,(x,y)=>(y.t||0)>(x.t||0)?y:x),approvals:byId(a.approvals,b.approvals,decided)};
+  if(m.status==='waiting'&&!m.approvals.some(x=>x.status==='pending'&&x.type!=='evidence'))m.status='idle';
+  if(m.status==='running')m.status='idle';return m}
+function mergeState(local,remote){if(!remote)return local;const out={...local};
+  out.projects=byId(local.projects,remote.projects,mergeProject);
+  out.ideas=byId(local.ideas,remote.ideas,(x,y)=>x);
+  const ls=local.scout||{inbox:[],seen:[]},rs=remote.scout||{inbox:[],seen:[]};
+  out.scout={...ls,inbox:byId(ls.inbox,rs.inbox,decided).slice(-60),seen:[...new Set([...(ls.seen||[]),...(rs.seen||[])])].slice(-80)};
+  out.upd=Math.max(local.upd||0,remote.upd||0);return out}
+async function ghGet(){const h={Accept:'application/vnd.github+json'};if(SY.tok)h.Authorization='Bearer '+SY.tok;
+  const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${SYNC_PATH}?t=${Date.now()}`,{headers:h,cache:'no-store'});
+  if(r.status===404)return {sha:null,file:null};if(!r.ok)throw httpErr(r.status,'GitHub에서 기록을 못 받았어요');
+  const j=await r.json();return {sha:j.sha,file:JSON.parse(new TextDecoder().decode(unb64(j.content.replace(/\s/g,''))))}}
+let syBusy=false,syTimer=null,syDirty=false,syLast='';
+const syHash=()=>{const x=shared(S);return JSON.stringify({...x,upd:0,projects:x.projects.map(p=>({...p,upd:0}))})};
+function syNote(t,bad){const el=document.getElementById('syMsg');if(el){el.textContent=t;el.style.color=bad?'var(--danger)':''}}
+async function syncPull(quiet){if(!syOn()||syBusy)return false;syBusy=true;
+  try{const {file}=await ghGet();if(!file){syNote('아직 GitHub에 기록이 없어요. "지금 올리기"로 첫 기록을 올려 주세요.');return false}
+    const remote=await studioDecrypt(file,SY.pass);const before=JSON.stringify(shared(S));
+    Object.assign(S,mergeState(S,remote));if(!S.projects.some(p=>p.id===S.active))S.active=S.projects[0].id;
+    const changed=JSON.stringify(shared(S))!==before;save(false);renderAll();if(!changed)syLast=syHash();
+    syNote(`받아오기 완료 (${new Date(file.saved).toLocaleString('ko-KR')}에 저장된 기록)`);if(changed&&!quiet)sysMsg('GitHub에서 최신 회의 기록을 받아와 합쳤어요.');
+    return changed}
+  catch(e){syNote('받아오기 실패: '+errKo(e),true);return false}finally{syBusy=false}}
+async function syncPush(){if(!syOn()||!SY.tok||syBusy)return;syBusy=true;syDirty=false;
+  try{for(let i=0;i<3;i++){const {sha,file}=await ghGet();
+      if(file){Object.assign(S,mergeState(S,await studioDecrypt(file,SY.pass)));save(false)}
+      const enc=await studioEncrypt(shared(S),SY.pass);
+      const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${SYNC_PATH}`,{method:'PUT',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+SY.tok,'Content-Type':'application/json'},
+        body:JSON.stringify({message:'studio: 기록 저장 ('+(location.hostname.endsWith('github.io')?'휴대폰':'PC')+')',content:b64(new TextEncoder().encode(JSON.stringify(enc))),...(sha?{sha}:{})})});
+      if(r.ok){syLast=syHash();syNote('올리기 완료 · '+new Date().toLocaleTimeString('ko-KR'));renderAll();return}
+      if(r.status===409||r.status===422)continue;// 다른 곳에서 먼저 올림 → 다시 받아 합친 뒤 재시도
+      throw httpErr(r.status,r.status===401||r.status===403?'저장 열쇠가 틀렸거나 권한이 없어요':'GitHub에 못 올렸어요')}
+    throw httpErr(0,'다른 기기와 동시에 저장되어 실패했어요')}
+  catch(e){syDirty=true;syNote('올리기 실패: '+errKo(e),true)}finally{syBusy=false}}
+// 저장할 때마다 몇 초 뒤 한 번에 올림 (회의 중에는 끝난 뒤에)
+function syQueue(){if(!syOn()||!SY.tok||syHash()===syLast)return;syDirty=true;clearTimeout(syTimer);syTimer=setTimeout(function go(){if(busy||syBusy){syTimer=setTimeout(go,5000);return}syncPush()},6000)}
+$('#syPull').addEventListener('click',()=>{if(!syOn()){syNote('저장소와 비밀번호를 먼저 넣어 주세요.',true);return}syncPull()});
+$('#syPush').addEventListener('click',()=>{if(!SY.tok){syNote('올리려면 저장 열쇠(토큰)가 필요해요.',true);return}syncPush()});
+['syRepo','syPass','syTok'].forEach(id=>$('#'+id).addEventListener('change',()=>{SY.repo=$('#syRepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,'');SY.pass=$('#syPass').value;SY.tok=$('#syTok').value.trim();
+  localStorage.setItem(SYNC_KEY,JSON.stringify(SY));syNote(syOn()?'저장했어요. "지금 받아오기"를 눌러 확인해 보세요.':'저장소와 비밀번호를 둘 다 넣어 주세요.')}));
+function renderSync(){$('#syRepo').value=SY.repo;$('#syPass').value=SY.pass;$('#syTok').value=SY.tok}
+if(syOn()){setTimeout(()=>syncPull(true),800);setInterval(()=>{if(!busy&&!document.hidden)syncPull(true)},5*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)syncPull(true)})}
+
+/* 프록시 감지 (server.js로 실행했을 때) */
+let proxyOK=false;
+if(location.protocol.startsWith('http')&&/^(localhost|127\.|192\.168\.|10\.|172\.)/.test(location.hostname))fetch('/proxy/ping').then(r=>r.ok&&r.json()).then(j=>{if(j&&j.ok){proxyOK=true;if(!S.settings._proxyAsked){S.settings.useProxy=true;S.settings._proxyAsked=true;save()}if(j.local)checkLocal()}}).catch(()=>{});
+// 이 PC의 Claude Code / Codex 로그인 상태 확인
+function checkLocal(){fetch('/local/status',{headers:{'x-studio':'1'}}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;localOK=j;
+  // 구독 AI가 준비됐고 아직 한 번도 안 바꿨다면 데모 모드를 끄고 실제 AI로 전환
+  if(!S.settings._localOn&&(hasKey('claude')||hasKey('codex'))){S.settings._localOn=true;if(S.settings.demo){S.settings.demo=false;sysMsg('이 PC의 Claude·GPT 구독을 찾았어요. 리아는 Claude, 세오는 GPT로 실제 회의를 합니다.')}save()}
+  renderUsage();if($('#mSet').classList.contains('on'))renderSettings()}).catch(()=>{})}
+
+/* 시계 */
+function tick(){const d=new Date(),wd='일월화수목금토'[d.getDay()],p=proj();const day=Math.max(1,Math.floor((Date.now()-p.created)/864e5)+1);$('#clock').textContent=`${d.getMonth()+1}월 ${d.getDate()}일(${wd}) ${hhmm(d)} · ${day}일차`}
+setInterval(tick,15000);
+
+/* 시작 */
+$('#logo').innerHTML=svgPx(['......aa........','.....aaaa.......','....aaaaaa......','...aaaaaaaa.....','..aaaaaaaaaa....','.aaaaaaaaaaaa...','..bbbbbbbbbb....','..bccbbbbccb....','..bccbbbbccb....','..bbbbddbbbb....','..bbbbddbbbb....','..bbbbddbbbb....','gggggggggggggggg'],{a:'#B3261E',b:'#F3DCA6',c:'#8FD3F4',d:'#5C3A1A',g:'#3E9A4F'}).replace(/<svg[^>]*>|<\/svg>/g,'');
+icons();applyTheme();tick();setTab(wide.matches?'tasks':'log');renderAll();
+if(!proj().log.length){sysMsg('작업실에 오신 걸 환영합니다! 지금은 데모 모드예요. 설정에서 무료 API 키를 넣으면 진짜 AI들이 회의합니다.');setTimeout(()=>say('orchestrator','대표님, 회의 시작할까요?',9000),900);setTimeout(()=>say('strategist','근거 없이는 반대합니다.',7000),2600)}
+// 클라우드 실행기가 화면 없이 엔진을 다룰 수 있게 (브라우저에서는 실행 안 됨)
+if(CLOUD)window.__ev=src=>eval(src);
+}
+</script>
+</body>
+</html>

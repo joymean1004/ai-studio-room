@@ -1,0 +1,62 @@
+name: AI STUDIO 자동 회의 (하루 2번)
+
+on:
+  schedule:
+    - cron: '17 0 * * *'   # 한국 시간 오전 9시 17분
+    - cron: '17 9 * * *'   # 한국 시간 오후 6시 17분
+  workflow_dispatch:        # Actions 탭에서 "Run workflow"로 바로 돌리기
+    inputs:
+      rounds:
+        description: '프로젝트마다 회의 몇 번 (0~6)'
+        default: '2'
+      scout:
+        description: '신호 탐색도 할까요? (1=예, 0=아니오)'
+        default: '1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: studio-meeting
+  cancel-in-progress: false
+
+jobs:
+  meeting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      STUDIO_PASSWORD: ${{ secrets.STUDIO_PASSWORD }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ROUNDS_PER_PROJECT: ${{ github.event.inputs.rounds || '2' }}
+      SCOUT: ${{ github.event.inputs.scout || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Claude Code 설치 (구독 토큰이 등록된 경우만)
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: 회의 진행
+        run: node cloud/run.mjs
+
+      - name: 잠긴 기록 저장
+        run: |
+          git config user.name "ai-studio-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/studio.enc.json
+          if git diff --cached --quiet; then echo "바뀐 기록 없음"; exit 0; fi
+          git commit -m "studio: 클라우드 회의 기록 저장"
+          for i in 1 2 3; do
+            git pull --rebase -X theirs && git push && exit 0
+            sleep 5
+          done
+          exit 1

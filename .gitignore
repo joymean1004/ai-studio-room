@@ -1,0 +1,9 @@
+# 예전 복사본 (올리지 않음)
+ai-studio-farm/
+# 비밀 정보와 개인 파일은 절대 올리지 않음
+.env
+*.local.json
+backup*.json
+node_modules/
+.DS_Store
+Thumbs.db
