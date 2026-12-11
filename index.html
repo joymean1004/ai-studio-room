@@ -206,6 +206,9 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .ev p{margin:0;font-size:15px}
 .ev a{color:var(--e-obs);overflow-wrap:anywhere;font-size:13px}
 .ev .id{font-family:"Galmuri11",monospace;font-size:13px}
+.chip.aix{color:var(--e-inf);border-style:dashed}
+.autonote{margin:6px 0;padding:6px 8px;border:2px dashed var(--line);border-radius:3px;font-size:13px}
+.autonote.run{opacity:.8}
 .evform{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:14px;padding-top:12px;border-top:3px solid var(--wood)}
 .evform .field{margin:0}
 @media (max-width:800px){.levels{grid-template-columns:repeat(2,minmax(0,1fr))}.evform{grid-template-columns:minmax(0,1fr)}}
@@ -347,6 +350,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
       </div>
       <label class="chk"><input type="checkbox" id="optOp"> 회의 끝마다 오퍼레이터가 회의록 정리 (호출 1회 추가)</label>
       <label class="chk"><input type="checkbox" id="optProxy"> 프록시 모드 사용 (server.js로 실행했을 때만)</label>
+      <label class="chk"><input type="checkbox" id="optVerify"> 근거 후보 자동 교차검증 (링크·인용문을 직접 확인하고 다른 회사 AI가 검토 → 통과하면 근거 창고에 자동 등록, 호출 1회 추가)</label>
     </div>
     <div class="sec">
       <h3>5. 데이터</h3>
@@ -556,11 +560,12 @@ function renderEvidence(){
   const p=proj(),cnt=l=>p.evidence.filter(e=>e.level===l).length;
   const inferredClaims=p.log.reduce((n,m)=>n+(m.claims||[]).filter(c=>c.level==='INFERRED').length,0);
   $('#levels').innerHTML=Object.entries(LV).map(([k,v])=>`<div class="lv" style="--c:${v.c}"><b>${k} · ${v.ko}</b><em>${k==='INFERRED'?cnt(k)+inferredClaims:cnt(k)}</em><span>${v.d}${k==='INFERRED'?' (AI 주장 포함)':''}</span></div>`).join('');
-  $('#evList').innerHTML=p.evidence.length?p.evidence.slice().reverse().map(e=>`<div class="ev"><span class="id">${esc(e.id)}</span><div><p>${esc(e.text)}</p>${e.src?(/^https?:\/\//.test(e.src)?`<a href="${esc(e.src)}" target="_blank" rel="noopener">${esc(e.src)}</a>`:`<span class="help">${esc(e.src)}</span>`):''}<div class="help">${esc(STAGES[e.stage]?.ko||'')} · ${hhmm(e.t)}</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="chip" style="color:${LV[e.level].c}">${e.level}</span><button class="btn sm ghost" data-delev="${esc(e.id)}" aria-label="${esc(e.id)} 삭제">삭제</button></div></div>`).join(''):'<div class="empty">아직 등록된 근거가 없습니다. 리서처의 조사 요청(업무 보드의 "대표 확인 필요")을 직접 확인하고 결과를 등록해 주세요.</div>';
+  $('#evList').innerHTML=p.evidence.length?p.evidence.slice().reverse().map(e=>`<div class="ev"><span class="id">${esc(e.id)}</span><div><p>${esc(e.text)}</p>${e.src?(/^https?:\/\//.test(e.src)?`<a href="${esc(e.src)}" target="_blank" rel="noopener">${esc(e.src)}</a>`:`<span class="help">${esc(e.src)}</span>`):''}<div class="help">${esc(STAGES[e.stage]?.ko||'')} · ${hhmm(e.t)}</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="chip" style="color:${LV[e.level].c}">${e.level}</span>${e.by==='ai-cross'?`<span class="chip aix" title="${esc(e.verify?.reason||'')}">AI 교차검증</span><button class="btn sm" data-okev="${esc(e.id)}">내가 확인함</button>`:''}<button class="btn sm ghost" data-delev="${esc(e.id)}" aria-label="${esc(e.id)} 삭제">삭제</button></div></div>`).join(''):'<div class="empty">아직 등록된 근거가 없습니다. 리서처의 조사 요청(업무 보드의 "대표 확인 필요")을 직접 확인하고 결과를 등록해 주세요.</div>';
 }
 function gateHTML(p){
   const c=l=>p.evidence.filter(e=>e.level===l).length,strong=c('OBSERVED')+c('BEHAVIORAL')+c('PAID');
-  return `<div class="gate ${strong?'':'warn'}">현재 근거: OBSERVED ${c('OBSERVED')} · BEHAVIORAL ${c('BEHAVIORAL')} · PAID ${c('PAID')}${strong?'':' — <b>실제 근거가 0건입니다. 지금 넘어가면 AI 추론에만 기반합니다.</b>'}</div>`;
+  const aix=p.evidence.filter(e=>e.by==='ai-cross').length;
+  return `<div class="gate ${strong?'':'warn'}">현재 근거: OBSERVED ${c('OBSERVED')} · BEHAVIORAL ${c('BEHAVIORAL')} · PAID ${c('PAID')}${aix?` (그중 <b>${aix}건은 AI 교차검증만</b> 됐고 대표 확인 전 — 근거 창고에서 확인해 주세요)`:''}${strong?'':' — <b>실제 근거가 0건입니다. 지금 넘어가면 AI 추론에만 기반합니다.</b>'}</div>`;
 }
 function renderAppr(){
   const p=proj(),pend=p.approvals.filter(a=>a.status==='pending'),scPend=S.scout.inbox.filter(x=>x.status==='pending');
@@ -573,8 +578,8 @@ function renderAppr(){
     <p class="help">"이거 파보자"를 누르면 새 프로젝트가 만들어지고, 위 출처들은 그 프로젝트의 근거 후보로 옮겨져요(근거 등록은 따로 확인).</p>
     <div class="row"><button class="btn go" data-sc="${x.id}" data-v="ok">이거 파보자 (새 프로젝트 만들기)</button><button class="btn" data-sc="${x.id}" data-v="no">버리기</button></div></div>`}).join('');
   $('#apprList').innerHTML=scHTML+(p.approvals.length?p.approvals.slice().reverse().map(a=>{
-    if(a.status!=='pending')return `<div class="ap done"><h4>${esc(a.title)}</h4><p>${esc(a.question)}</p><p class="help">결정: <b>${esc(a.answer||a.status)}</b> · ${hhmm(a.t)}</p></div>`;
-    if(a.type==='evidence')return `<div class="ap"><h4>${esc(a.title)} <span class="help" style="display:inline">· ${esc((AG[a.by]||AG.researcher).nick)}가 웹에서 찾음</span></h4><p>${esc(a.question)}</p>${a.quote?`<p class="help">원문: “${esc(a.quote)}”</p>`:''}<p><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(a.url)}</a></p><p class="help">링크를 열어 내용이 맞는지 확인해 주세요. AI가 찾은 자료는 대표님이 승인해야 근거로 인정돼요.</p><div class="row"><label class="sr" for="lv-${a.id}">근거 등급</label><select class="inp" id="lv-${a.id}" style="width:auto">${['OBSERVED','BEHAVIORAL','PAID'].map(l=>`<option value="${l}" ${a.level===l?'selected':''}>${l} ${LV[l].ko}</option>`).join('')}</select><button class="btn go" data-ap="${a.id}" data-v="ev_ok">맞아요, 근거로 등록</button><button class="btn" data-ap="${a.id}" data-v="ev_no">아니에요 (버리기)</button></div></div>`;
+    if(a.status!=='pending')return `<div class="ap done"><h4>${esc(a.title)}</h4><p>${esc(a.question)}</p>${a.type==='evidence'&&a.url?`<p><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(a.url)}</a></p>`:''}<p class="help">결정: <b>${esc(a.answer||a.status)}</b> · ${hhmm(a.t)}</p></div>`;
+    if(a.type==='evidence')return `<div class="ap"><h4>${esc(a.title)} <span class="help" style="display:inline">· ${esc((AG[a.by]||AG.researcher).nick)}가 웹에서 찾음</span></h4><p>${esc(a.question)}</p>${a.quote?`<p class="help">원문: “${esc(a.quote)}”</p>`:''}<p><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(a.url)}</a></p>${a.auto?`<p class="autonote ${a.auto.state==='checking'?'run':''}">🔎 자동 확인: ${esc(a.auto.note)}</p>`:''}<p class="help">링크를 열어 내용이 맞는지 확인해 주세요. AI가 찾은 자료는 대표님이 승인해야 근거로 인정돼요.</p><div class="row"><label class="sr" for="lv-${a.id}">근거 등급</label><select class="inp" id="lv-${a.id}" style="width:auto">${['OBSERVED','BEHAVIORAL','PAID'].map(l=>`<option value="${l}" ${a.level===l?'selected':''}>${l} ${LV[l].ko}</option>`).join('')}</select><button class="btn go" data-ap="${a.id}" data-v="ev_ok">맞아요, 근거로 등록</button><button class="btn" data-ap="${a.id}" data-v="ev_no">아니에요 (버리기)</button></div></div>`;
     let btns='';
     if(a.type==='advance')btns=`<button class="btn go" data-ap="${a.id}" data-v="approve">${esc(a.okLabel||'승인')}</button><button class="btn" data-ap="${a.id}" data-v="reject">아직 아니다 (더 조사)</button>`;
     else if(a.type==='gohold')btns=`<button class="btn go" data-ap="${a.id}" data-v="GO">GO</button><button class="btn" data-ap="${a.id}" data-v="HOLD">HOLD</button><button class="btn" data-ap="${a.id}" data-v="KILL" style="color:var(--danger)">KILL</button>`;
@@ -824,7 +829,7 @@ function matchIdeas(p,n){
 }
 function context(p,step){
   const st=STAGES[p.stage];
-  let ev=p.evidence.length?p.evidence.map(e=>`${e.id} [${e.level}] ${e.text}${e.src?' (출처: '+e.src+')':''}`).join('\n'):'(없음 — 실제 근거가 아직 하나도 없다)';
+  let ev=p.evidence.length?p.evidence.map(e=>`${e.id} [${e.level}]${e.by==='ai-cross'?' (AI 교차검증만 됨, 대표 확인 전)':''} ${e.text}${e.src?' (출처: '+e.src+')':''}`).join('\n'):'(없음 — 실제 근거가 아직 하나도 없다)';
   const ceo=p.log.filter(m=>m.agent==='ceo').slice(-5).map(m=>'- '+m.text).join('\n')||'(없음)';
   const recent=p.log.filter(m=>m.kind!=='sys'&&m.agent!=='ceo').slice(-10).map(m=>`${AG[m.agent]?AG[m.agent].nick+'('+AG[m.agent].ko+')':m.agent}: ${m.text}${m.stance?' ['+(STANCE[m.stance]||m.stance)+']':''}`).join('\n')||'(첫 회의)';
   const cand=p.approvals.filter(x=>x.type==='evidence'&&x.status==='pending').slice(-6);
@@ -844,13 +849,73 @@ function normClaims(arr,p){
     return {text:String(text||'').slice(0,240),level,ref:ids}}).filter(c=>c.text);
 }
 // 리아가 웹에서 찾은 근거 후보. 회의를 멈추지 않는 결재 (대표가 링크 확인 후 승인하면 근거 창고로)
-function addCandidate(c,p,agentId){
+function addCandidate(c,p,agentId,pid){
   if(!c||!c.text||!/^https?:\/\/[^\s]+$/.test(String(c.url||'').trim()))return false;
   const url=String(c.url).trim(),text=String(c.text).slice(0,240);
   if(p.evidence.some(e=>e.src===url&&e.text===text)||p.approvals.some(a=>a.type==='evidence'&&a.url===url&&a.question===text))return false;
   const level=['OBSERVED','BEHAVIORAL','PAID'].includes(c.level)?c.level:'OBSERVED';
-  p.approvals.push({id:uid(),type:'evidence',status:'pending',t:Date.now(),stage:p.stage,title:`근거 후보 · ${level}`,question:text,url,quote:String(c.quote||'').slice(0,160),level,by:agentId});
-  renderAppr();return true;
+  const ap={id:uid(),type:'evidence',status:'pending',t:Date.now(),stage:p.stage,title:`근거 후보 · ${level}`,question:text,url,quote:String(c.quote||'').slice(0,160),level,by:agentId,pid:pid||null};
+  p.approvals.push(ap);renderAppr();queueVerify(ap,p);return true;
+}
+/* ============ 근거 후보 자동 교차검증 ============
+   1) 기계 확인: server.js가 링크를 직접 열어, 페이지가 있는지·인용문이 실제로 있는지 봄 (AI가 아니라 지어낼 수 없음)
+   2) 교차검증: 찾은 AI와 "다른 회사" AI가 페이지 내용을 읽고 주장을 뒷받침하는지 판단
+   3) 둘 다 통과 → 근거 창고에 "AI 교차검증" 표시로 자동 등록 / 명백히 틀림 → 자동 버림 / 애매함 → 승인함에 남김(대표 확인)
+   server.js 없이 연 화면(파일 직접 열기, 휴대폰 GitHub 주소)에서는 링크를 열 수 없어 예전처럼 승인함에 남김 */
+let verifying=0,verifyChain=Promise.resolve();
+function verifyBacklog(){if(!canVerify())return;S.projects.forEach(p=>p.approvals.filter(a=>a.type==='evidence'&&a.status==='pending'&&(!a.auto||a.auto.state==='checking')).forEach(a=>queueVerify(a,p)))}
+const canVerify=()=>S.settings.autoVerify!==false&&proxyOK&&!isDemo();
+function queueVerify(a,p){if(!canVerify())return;verifying++;renderAppr();verifyChain=verifyChain.then(()=>verifyCandidate(a,p)).catch(e=>{a.auto={state:'human',note:'자동 확인 중 오류: '+(e.message||e)}}).finally(()=>{verifying--;save();renderAll()})}
+const normQ=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+function quoteInPage(quote,text){
+  const q=normQ(quote),t=normQ(text);if(!q)return null;if(t.includes(q))return true;
+  if(q.length<16)return false;
+  // 띄어쓰기·따옴표가 조금 다른 경우: 8글자 조각의 80% 이상이 페이지에 있으면 같은 문장으로 봄
+  const parts=[];for(let i=0;i+8<=q.length;i+=4)parts.push(q.slice(i,i+8));
+  return parts.filter(x=>t.includes(x)).length/parts.length>=0.8;
+}
+function pageExcerpt(text,quote){
+  const k=String(quote||'').trim().slice(0,12);let i=k?text.indexOf(k):-1;
+  if(i<0)return text.slice(0,6000);return text.slice(Math.max(0,i-3000),i+3000);
+}
+const VERIFY_SYS=`너는 '1인 AI 사업 스튜디오'의 팩트체커다. 다른 직원이 웹에서 찾은 "근거 후보"가 실제 페이지 내용으로 뒷받침되는지 엄격하게 판단한다.
+- 아래 [페이지 내용]에 실제로 적힌 것만 기준으로 판단한다. 네가 알고 있는 지식이나 추측으로 보충하지 마라.
+- supported: 주장의 핵심 사실이 페이지에 분명히 적혀 있다 (숫자·대상·시점이 다르면 supported가 아니다).
+- unsupported: 페이지 내용과 주장이 다르거나, 페이지가 이 주제와 관계없다.
+- unclear: 일부만 맞거나, 과장됐거나, 페이지 내용만으로는 판단하기 어렵다.
+- 반드시 JSON 객체 하나만 출력한다: {"verdict":"supported|unsupported|unclear","reason":"쉬운 한국어 한 문장"}`;
+async function verifyAsk(excludePid,user){
+  const pref=S.settings.roles.strategist;
+  const order=[pref,...FALLBACK,'claude','codex'].filter((v,i,a)=>v&&a.indexOf(v)===i&&v!==excludePid&&hasKey(v)&&capLeft(v));
+  let lastErr=null;
+  for(const pid of order){try{bump(pid);renderUsage();const r=await callSmart(pid,VERIFY_SYS,user,{json:true});return {...r,pid}}catch(e){lastErr=e;await sleep(800)}}
+  if(lastErr)throw lastErr;return null;
+}
+async function verifyCandidate(a,p){
+  if(a.status!=='pending')return;
+  const finder=a.pid||S.settings.roles.researcher;
+  const keep=note=>{a.auto={state:'human',note,t:Date.now()}};
+  const drop=note=>{a.status='done';a.t=Date.now();a.answer='자동 버림 — '+note;a.auto={state:'dropped',note,t:Date.now()};sysMsg(`세오가 근거 후보 하나를 버렸어요: ${note}`)};
+  a.auto={state:'checking',note:'링크를 여는 중…'};renderAppr();
+  let pg;try{pg=await fetch('/local/page?url='+encodeURIComponent(a.url),{headers:{'x-studio':'1'}}).then(r=>r.json())}catch(e){return keep('링크 확인 기능에 연결하지 못했어요 — 직접 확인해 주세요')}
+  if(a.status!=='pending')return;
+  if(!pg.ok){if(pg.kind==='dead')return drop(`링크가 열리지 않아요 (${pg.note})`);return keep(`${pg.note||'링크를 열지 못했어요'} — 직접 열어 확인해 주세요`)}
+  if((pg.text||'').length<200)return keep('페이지에 글이 거의 없어요 (로그인이 필요하거나 앱으로만 보이는 페이지일 수 있어요) — 직접 확인해 주세요');
+  const qFound=quoteInPage(a.quote,pg.text);
+  if(qFound===false)return keep('리아가 옮긴 인용문을 페이지에서 찾지 못했어요 (지어낸 문장일 수도, 화면에서만 보이는 글일 수도 있어요) — 직접 확인해 주세요');
+  a.auto={state:'checking',note:qFound?'인용문 확인됨 · 다른 회사 AI가 내용 검토 중…':'다른 회사 AI가 내용 검토 중…'};renderAppr();
+  const user=`[확인할 주장]\n${a.question}\n\n[찾은 직원이 옮긴 인용문]\n${a.quote||'(없음)'}\n\n[페이지 주소] ${pg.url}\n[페이지 제목] ${pg.title||'-'}\n[페이지 내용 일부]\n${pageExcerpt(pg.text,a.quote)}`;
+  let r;try{r=await verifyAsk(finder,user)}catch(e){return keep(`교차검증 AI 호출 실패(${errKo(e)}) — 직접 확인해 주세요`)}
+  if(!r)return keep(`${PROVIDERS[finder]?.name||'찾은 AI'}와 다른 회사 AI가 없어서 교차검증을 못 했어요 — 직접 확인해 주세요`);
+  if(a.status!=='pending')return;
+  const out=parseJSON(r.text),v=String(out.verdict||'').toLowerCase(),why=String(out.reason||'').slice(0,200)||'이유 없음';
+  const who=`${PROVIDERS[r.pid].name}(${r.model})`;
+  if(v==='unsupported')return drop(`${who} 판단: ${why}`);
+  if(v!=='supported'||qFound!==true)return keep(`${who} 판단: ${v==='supported'?'뒷받침함 — 하지만 인용문이 없어 기계 확인을 못 했어요':why} — 직접 확인해 주세요`);
+  const n=p.evidence.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0)+1;
+  p.evidence.push({id:'E'+n,text:a.question,src:a.url,level:a.level,stage:a.stage??p.stage,t:Date.now(),by:'ai-cross',verify:{finder,checker:r.pid,model:r.model,reason:why,quote:a.quote}});
+  a.status='done';a.t=Date.now();a.answer=`자동 등록: 근거 E${n} [${a.level}] · AI 교차검증`;a.auto={state:'registered',note:`인용문 확인 + ${who} 판단: ${why}`,t:Date.now()};
+  sysMsg(`세오가 근거 후보를 교차검증해서 E${n} [${a.level}] 로 등록했어요 (AI 교차검증 — 대표 확인 전). ${why}`);say('strategist','E'+n+' 교차검증 통과!',8000);
 }
 const blocking=a=>a.status==='pending'&&a.type!=='evidence';
 function addApproval(o){const p=proj();p.approvals.push(Object.assign({id:uid(),status:'pending',t:Date.now(),stage:p.stage},o));p.status='waiting';say('orchestrator','대표님, 결재가 필요해요!',15000,true);renderAppr()}
@@ -858,13 +923,13 @@ function addApproval(o){const p=proj();p.approvals.push(Object.assign({id:uid(),
 async function turn(step,p){
   const agentId=step.split(':')[0],a=AG[agentId],ac=actors[agentId];
   ac.state='think';setStatus(`${a.nick}(${a.ko})가 생각하는 중…`,'run');
-  let out,meta={};
+  let out,meta={},fromPid=null;
   if(isDemo()){await sleep(900+Math.random()*900);out=demoReply(step,p)}
   else{
     const sys=pid=>{const web=canSearch(pid,agentId);return `${BASE_RULES.replace('{{WEB}}',web?WEB_YES:WEB_NO)}\n\n[너의 역할] ${a.nick} — ${a.ko}. ${a.role}\n[지금 할 일] ${stepGuide(step,p,web)}\n[출력 형식] 다음 JSON 형식을 정확히 따른다:\n${schemaFor(step,p,web)}`};
     if(agentId==='researcher'&&canSearch(S.settings.roles.researcher,agentId)&&hasKey(S.settings.roles.researcher))setStatus(`${a.nick}(${a.ko})가 웹을 검색하는 중… (1~3분)`,'run');
     const r=await askAI(agentId,sys,context(p,step),{search:agentId==='researcher'});
-    out=parseJSON(r.text);meta={provider:PROVIDERS[r.pid].name,model:r.model};
+    out=parseJSON(r.text);meta={provider:PROVIDERS[r.pid].name,model:r.model};fromPid=r.pid;
     if(canSearch(r.pid,agentId))meta.web=r.searches||0;else delete out.evidence_candidates;
   }
   ac.state='talk';
@@ -874,8 +939,8 @@ async function turn(step,p){
   if(Array.isArray(out.solutions))out.solutions.slice(0,4).forEach(s=>{extras.push(`해결책: ${s.title}${s.legacy_idea_id&&s.legacy_idea_id!=='null'?' ['+s.legacy_idea_id+' 재사용]':''} — ${s.desc||''}`)});
   if(out.experiment&&out.experiment.assumption){const e=out.experiment;extras.push(`검증 실험 — 가정: ${e.assumption} / 방법: ${e.method||''} / 비용: ${e.cost||''} / 성공 기준: ${e.success||''}`);addTask('builder','검증 실험 준비: '+(e.method||e.assumption),p.stage)}
   if(Array.isArray(out.research_requests))out.research_requests.slice(0,4).forEach(q=>{if(q&&q.query){extras.push(`조사 요청: "${q.query}" @ ${q.where||'-'}`);addTask('researcher',`[근거 수집] ${q.query} (${q.where||'어디서든'}) → 확인되면 근거 창고에 등록`,p.stage,true)}});
-  if(Array.isArray(out.evidence_candidates)){let n=0;out.evidence_candidates.slice(0,5).forEach(c=>{if(addCandidate(c,p,agentId))n++});
-    if(n){extras.push(`근거 후보 ${n}개를 승인함에 올렸어요 (출처 링크를 확인하고 승인하면 근거 창고에 들어가요)`);setTimeout(()=>say(agentId,`근거 후보 ${n}개 올렸어요!`,9000),2500)}}
+  if(Array.isArray(out.evidence_candidates)){let n=0;out.evidence_candidates.slice(0,5).forEach(c=>{if(addCandidate(c,p,agentId,fromPid))n++});
+    if(n){extras.push(canVerify()?`근거 후보 ${n}개를 올렸어요. 세오가 링크를 직접 열어 교차검증하고, 통과한 것만 근거 창고에 넣어요 (애매한 건 승인함으로)`:`근거 후보 ${n}개를 승인함에 올렸어요 (출처 링크를 확인하고 승인하면 근거 창고에 들어가요)`);setTimeout(()=>say(agentId,`근거 후보 ${n}개 올렸어요!`,9000),2500)}}
   if(Array.isArray(out.next))out.next.slice(0,3).forEach(x=>addTask('operator',x,p.stage));
   if(Array.isArray(out.tasks))out.tasks.slice(0,5).forEach(x=>x&&addTask(x.agent,x.title,p.stage));
   if(extras.length)msg.extra=extras.join('\n');
@@ -1004,7 +1069,7 @@ $('#compose').addEventListener('submit',e=>{e.preventDefault();const v=$('#ceoMs
 $('#logFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;logFilter=b.dataset.f;renderFilter();renderLog()});
 $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-task]');if(!b)return;const t=proj().tasks.find(x=>x.id===b.dataset.task);t.status={todo:'doing',doing:'done',done:'todo'}[t.status];save();renderBoard()});
 $('#evForm').addEventListener('submit',e=>{e.preventDefault();const p=proj();const n=p.evidence.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0)+1;p.evidence.push({id:'E'+n,text:$('#evText').value.trim(),src:$('#evSrc').value.trim(),level:$('#evLv').value,stage:p.stage,t:Date.now()});$('#evText').value='';$('#evSrc').value='';sysMsg(`대표가 근거 E${n} [${$('#evLv').value}] 를 등록했습니다`);save();renderEvidence();say('strategist','새 근거 E'+n+' 확인!')});
-$('#evList').addEventListener('click',e=>{const b=e.target.closest('[data-delev]');if(!b)return;const p=proj();p.evidence=p.evidence.filter(x=>x.id!==b.dataset.delev);save();renderEvidence()});
+$('#evList').addEventListener('click',e=>{const ok=e.target.closest('[data-okev]');if(ok){const p=proj(),x=p.evidence.find(v=>v.id===ok.dataset.okev);if(x){x.by='ceo-checked';x.checkedT=Date.now();sysMsg(`대표가 ${x.id}를 직접 확인했습니다 (AI 교차검증 → 대표 확인)`);save();renderEvidence();renderAppr()}return}const b=e.target.closest('[data-delev]');if(!b)return;const p=proj();p.evidence=p.evidence.filter(x=>x.id!==b.dataset.delev);save();renderEvidence()});
 // 새 프로젝트 후보 결재
 $('#apprList').addEventListener('click',e=>{
   const b=e.target.closest('[data-sc]');if(!b)return;
@@ -1069,7 +1134,7 @@ function openAgent(id){const a=AG[id],p=proj(),lastMsg=p.log.filter(m=>m.agent==
 function openSettings(){renderSettings();openModal('mSet')}
 $('#btnSet').addEventListener('click',openSettings);
 function renderSettings(){try{renderSync()}catch(e){}
-  const s=S.settings;$('#optDemo').checked=s.demo;$('#optDelay').value=s.delay;$('#optMax').value=s.maxRounds;$('#optOp').checked=s.operator;$('#optProxy').checked=s.useProxy;
+  const s=S.settings;$('#optDemo').checked=s.demo;$('#optDelay').value=s.delay;$('#optMax').value=s.maxRounds;$('#optOp').checked=s.operator;$('#optProxy').checked=s.useProxy;$('#optVerify').checked=s.autoVerify!==false;
   $('#envNote').textContent=/claude|anthropic/.test(location.hostname)?'지금 보는 화면은 미리보기라서 보안상 외부 AI 호출이 막혀 있습니다. 데모로 둘러보고, 실제 사용은 내려받은 폴더의 index.html이나 start 파일로 실행하세요.':location.protocol==='file:'?'지금은 파일을 직접 열어 실행 중입니다. 대부분의 AI는 이 상태로 동작하며, 연결 테스트가 "CORS 차단"으로 실패하면 start 파일로 실행하고 프록시 모드를 켜세요.':proxyOK?'server.js로 실행 중입니다. 프록시 모드를 켤 수 있습니다.':'';
   $('#provList').innerHTML=Object.entries(PROVIDERS).map(([k,P])=>{const c=s.providers[k];
     if(isLocal(k)){const st=localOK[k],ready=!!(st&&st.ready);return `<div class="prov" data-pv="${k}">
@@ -1094,7 +1159,7 @@ $('#mSet').addEventListener('input',e=>{
   else if(t.id.startsWith('on-')){s.providers[t.id.slice(3)].on=t.checked;if(t.checked&&hasKey(t.id.slice(3))){s.demo=false;$('#optDemo').checked=false}}
   else if(t.id.startsWith('cap-'))s.providers[t.id.slice(4)].cap=Math.max(1,Math.min(500,+t.value||40));
   else if(t.id.startsWith('role-'))s.roles[t.id.slice(5)]=t.value;
-  else if(t.id==='optDemo')s.demo=t.checked;else if(t.id==='optDelay')s.delay=Math.max(1,Math.min(60,+t.value||4));else if(t.id==='optMax')s.maxRounds=Math.max(1,Math.min(30,+t.value||6));else if(t.id==='optOp')s.operator=t.checked;else if(t.id==='optProxy')s.useProxy=t.checked;
+  else if(t.id==='optDemo')s.demo=t.checked;else if(t.id==='optDelay')s.delay=Math.max(1,Math.min(60,+t.value||4));else if(t.id==='optMax')s.maxRounds=Math.max(1,Math.min(30,+t.value||6));else if(t.id==='optOp')s.operator=t.checked;else if(t.id==='optProxy')s.useProxy=t.checked;else if(t.id==='optVerify'){s.autoVerify=t.checked;if(t.checked)verifyBacklog()}
   save();renderUsage();
 });
 $('#mSet').addEventListener('click',async e=>{
@@ -1190,7 +1255,7 @@ if(location.protocol.startsWith('http')&&/^(localhost|127\.|192\.168\.|10\.|172\
 function checkLocal(){fetch('/local/status',{headers:{'x-studio':'1'}}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;localOK=j;
   // 구독 AI가 준비됐고 아직 한 번도 안 바꿨다면 데모 모드를 끄고 실제 AI로 전환
   if(!S.settings._localOn&&(hasKey('claude')||hasKey('codex'))){S.settings._localOn=true;if(S.settings.demo){S.settings.demo=false;sysMsg('이 PC의 Claude·GPT 구독을 찾았어요. 리아는 Claude, 세오는 GPT로 실제 회의를 합니다.')}save()}
-  renderUsage();if($('#mSet').classList.contains('on'))renderSettings()}).catch(()=>{})}
+  renderUsage();verifyBacklog();if($('#mSet').classList.contains('on'))renderSettings()}).catch(()=>{})}
 
 /* 시계 */
 function tick(){const d=new Date(),wd='일월화수목금토'[d.getDay()],p=proj();const day=Math.max(1,Math.floor((Date.now()-p.created)/864e5)+1);$('#clock').textContent=`${d.getMonth()+1}월 ${d.getDate()}일(${wd}) ${hhmm(d)} · ${day}일차`}

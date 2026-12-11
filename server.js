@@ -113,6 +113,76 @@ async function localStatus() {
   return statusCache;
 }
 
+/* ===== 근거 후보 자동 확인: 링크를 직접 열어 글자만 뽑아 줌 =====
+   - 리아가 올린 출처 링크가 진짜 열리는지, 인용문이 그 페이지에 정말 있는지 확인하는 데 씀
+   - 안전장치: http/https만, 집·회사 안쪽 주소(공유기, 이 PC 등)는 열지 않음, 크기·시간 제한 */
+const dns = require('dns').promises;
+const net = require('net');
+function privateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  const s = ip.toLowerCase();
+  if (s.startsWith('::ffff:')) return privateIp(s.slice(7));
+  return s === '::' || s === '::1' || s.startsWith('fc') || s.startsWith('fd') || s.startsWith('fe80');
+}
+function decodeEntities(s) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', ndash: '–', mdash: '—' };
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); try { return String.fromCodePoint(n); } catch (x) { return ' '; } }
+    return named[e.toLowerCase()] ?? m;
+  });
+}
+function htmlToText(html) {
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '';
+  const metas = [...html.matchAll(/<meta[^>]+(?:name|property)=["'](?:description|og:description|og:title)["'][^>]*>/gi)]
+    .map(m => (m[0].match(/content=["']([^"']*)["']/i) || [])[1] || '').filter(Boolean);
+  const body = html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|svg|template)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr|section|article)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+  const clean = s => decodeEntities(s).replace(/[ \t\r\f\v]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+  return { title: clean(title), text: clean([...metas, body].join('\n')) };
+}
+async function fetchPage(raw) {
+  let u;
+  try { u = new URL(raw); } catch (e) { return { ok: false, kind: 'bad', note: '주소 형식이 아니에요' }; }
+  for (let hop = 0; hop < 4; hop++) {
+    if (!/^https?:$/.test(u.protocol)) return { ok: false, kind: 'bad', note: 'http/https 주소만 확인할 수 있어요' };
+    let addrs;
+    try { addrs = await dns.lookup(u.hostname, { all: true }); } catch (e) { return { ok: false, kind: 'dead', note: '없는 사이트 주소예요' }; }
+    if (!addrs.length || addrs.some(a => privateIp(a.address))) return { ok: false, kind: 'bad', note: '내부망 주소는 열지 않아요' };
+    let r;
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
+    try {
+      r = await fetch(u, { redirect: 'manual', signal: ac.signal, headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36', 'accept': 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5', 'accept-language': 'ko,en;q=0.8' } });
+    } catch (e) { clearTimeout(to); return { ok: false, kind: 'blocked', note: e.name === 'AbortError' ? '사이트 응답이 너무 느려요' : '사이트에 연결하지 못했어요' }; }
+    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
+      clearTimeout(to); try { r.body && r.body.cancel(); } catch (e) {}
+      u = new URL(r.headers.get('location'), u); continue;
+    }
+    try {
+      if (r.status === 404 || r.status === 410) return { ok: false, kind: 'dead', status: r.status, note: '페이지가 없어요 (' + r.status + ')' };
+      if (!r.ok) return { ok: false, kind: 'blocked', status: r.status, note: '사이트가 자동 확인을 막았어요 (' + r.status + ')' };
+      const type = (r.headers.get('content-type') || '').toLowerCase();
+      if (type && !/text\/|html|xml|json/.test(type)) return { ok: false, kind: 'blocked', note: '글이 아닌 파일이에요 (' + type.split(';')[0] + ')' };
+      // 최대 2MB까지만 읽음
+      const chunks = []; let size = 0;
+      for await (const c of r.body) { chunks.push(c); size += c.length; if (size > 2e6) break; }
+      const buf = Buffer.concat(chunks);
+      let cs = (type.match(/charset=([\w-]+)/) || [])[1] || (buf.subarray(0, 4096).toString('latin1').match(/charset=["']?([\w-]+)/i) || [])[1] || 'utf-8';
+      let html; try { html = new TextDecoder(cs.toLowerCase()).decode(buf); } catch (e) { html = buf.toString('utf8'); }
+      const { title, text } = /html|xml/.test(type) || /<html|<body|<p[\s>]/i.test(html.slice(0, 5000)) ? htmlToText(html) : { title: '', text: html.trim() };
+      return { ok: true, status: r.status, url: u.href, title: title.slice(0, 300), text: text.slice(0, 80000) };
+    } catch (e) {
+      return { ok: false, kind: 'blocked', note: '페이지를 읽지 못했어요' };
+    } finally { clearTimeout(to); }
+  }
+  return { ok: false, kind: 'blocked', note: '다른 주소로 너무 여러 번 넘어가요' };
+}
+
 function isLocalReq(req) {
   if (process.env.ALLOW_LAN_AI === '1') return true;
   const a = req.socket.remoteAddress || '';
@@ -134,6 +204,7 @@ const server = http.createServer(async (req, res) => {
     if (req.headers['x-studio'] !== '1') return send(res, 403, '{"error":{"message":"허용되지 않은 요청"}}');
     if (!isLocalReq(req)) return send(res, 403, '{"error":{"message":"내 구독 AI는 이 컴퓨터에서 연 작업실에서만 쓸 수 있어요 (휴대폰에서 쓰려면 ALLOW_LAN_AI=1)"}}');
     if (url.pathname === '/local/status') return send(res, 200, JSON.stringify(await localStatus()));
+    if (url.pathname === '/local/page') return send(res, 200, JSON.stringify(await fetchPage(url.searchParams.get('url') || '')));
     if (url.pathname === '/local/run' && req.method === 'POST') {
       const chunks = [];
       for await (const c of req) chunks.push(c);

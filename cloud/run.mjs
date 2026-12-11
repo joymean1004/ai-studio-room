@@ -124,6 +124,9 @@ for (const id of ids) {
     run('roundsThisRun=0;runRound()'); await wait(300); await until('busy', 15 * 60e3);
   }
 }
+// 근거 후보 교차검증이 남아 있으면 끝날 때까지 기다림 (최대 10분)
+run('verifyBacklog()'); await wait(300);
+try { await until('verifying>0', 10 * 60e3); } catch (e) { log('근거 교차검증이 오래 걸려 남은 것은 다음 실행에서 이어서 합니다'); }
 run(`sysMsg('— ☁ 클라우드 자동 회의 끝. 결재할 일은 승인함을 확인해 주세요 —')`);
 
 /* ---- 6) 저장: 같은 비밀번호로 잠가서 파일로 ---- */
