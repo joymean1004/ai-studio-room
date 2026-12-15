@@ -69,17 +69,22 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .mode{font-family:"Galmuri9",monospace;font-size:12px;padding:4px 8px;border-radius:3px;background:#F2C14E;color:#2A1A08;white-space:nowrap}
 .mode.live{background:#8FD694}
 .top .btn{background:#F3DCA6;color:#3A2212}
-@media (max-width:760px){.top .lbl,.clock,.brand small{display:none}.top{gap:6px}.top .btn{padding:0 10px}.brand h1{white-space:nowrap;font-size:15px}}
-@media (max-width:480px){.mode{display:none}.brand svg{width:26px;height:26px}.brand{gap:6px}}
+/* 상단 버튼 강약: 자동 진행만 크게, 나머지는 작게 */
+.top .btn.go{background:#8FD694;color:#1F3A1F;min-height:46px;padding:0 18px;font-size:15px;font-weight:700}
+.top .btn:not(.go){min-height:38px;min-width:38px;padding:0 10px;font-size:13px;background:#E9D3A0;box-shadow:inset -2px -2px 0 rgba(0,0,0,.12)}
+.tsep{width:2px;align-self:stretch;margin:6px 2px;background:var(--wood-d);opacity:.6}
+@media (max-width:760px){.top .btn:not(.go) .lbl,.clock,.brand small,.tsep{display:none}.top .btn.go{padding:0 12px}.top{gap:6px}.top .btn{padding:0 10px}.brand h1{white-space:nowrap;font-size:15px}}
+@media (max-width:480px){.tl{display:none}.top .btn.go{font-size:14px;min-height:42px}.mode{display:none}.brand svg{width:26px;height:26px}.brand{gap:6px}}
 </style>
 <header class="top">
   <div class="brand">
     <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" id="logo"></svg>
-    <h1>AI STUDIO 작업실<small>1인 AI 사업 스튜디오</small></h1>
+    <h1><span class="tl">AI STUDIO </span>작업실<small>1인 AI 사업 스튜디오</small></h1>
   </div>
   <span class="clock" id="clock">-</span>
   <span class="mode" id="modeChip">데모 모드</span>
   <button class="btn go" id="btnAuto" aria-label="자동 진행"><span class="ic" data-i="play"></span><span class="lbl">자동 진행</span></button>
+  <span class="tsep" aria-hidden="true"></span>
   <button class="btn" id="btnStep" aria-label="회의 한 번 진행"><span class="ic" data-i="step"></span><span class="lbl">한 번</span></button>
   <button class="btn" id="btnTheme" aria-label="다크/라이트 모드 전환"><span class="ic" data-i="moon"></span></button>
   <button class="btn" id="btnSet" aria-label="설정과 API 키"><span class="ic" data-i="gear"></span><span class="lbl">설정</span></button>
@@ -88,6 +93,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 <style>
 .wrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;max-width:1500px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) 28px}
 .left{display:grid;gap:18px;align-content:start}
+@media (max-width:600px){#inbox{order:-1}}
 .scene-box{padding:10px}
 .scene{position:relative;aspect-ratio:16/9;border:3px solid var(--wood-d);border-radius:3px;overflow:hidden;background:#000}
 .scene canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
