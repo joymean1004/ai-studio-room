@@ -194,6 +194,12 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .task:hover{background:var(--paper3)}
 .task small{display:block;font-family:"Galmuri9",monospace;font-size:11px;color:var(--ink2);margin-top:2px}
 .task .human{color:var(--danger)}
+.trow{display:flex;gap:4px;align-items:stretch;margin:0 0 6px}.trow .task{margin:0;flex:1;min-width:0}
+.tinfo{flex:none;width:28px;border:2px solid var(--wood);border-radius:3px;background:var(--paper2);color:var(--ink2);cursor:pointer;font-size:14px}
+.tinfo:hover,.tinfo:focus-visible{color:var(--ink);background:var(--paper)}
+.tdl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0 0 12px;font-size:14px}.tdl dt{color:var(--ink2)}.tdl dd{margin:0}
+.tquote{margin:0 0 12px;padding:10px 12px;border-left:4px solid var(--c,var(--wood));background:var(--paper2);font-size:14px;white-space:pre-wrap}
+.msg.flash{outline:3px solid #F2C14E;outline-offset:2px}
 .empty{padding:14px;text-align:center;color:var(--ink2);font-size:14px;border:2px dashed var(--line);border-radius:4px}
 @media (max-width:700px){.board{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -383,6 +389,12 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
   </div>
 </div>
 
+<div class="modal" id="mTask" role="dialog" aria-modal="true" aria-labelledby="taskTitle">
+  <div class="frame" style="width:min(620px,100%)">
+    <div class="mh"><h2 id="taskTitle">업무 자세히 보기</h2><button class="btn" data-close aria-label="닫기"><span class="ic" data-i="x"></span></button></div>
+    <div id="taskBody"></div>
+  </div>
+</div>
 <div class="modal" id="mNew" role="dialog" aria-modal="true" aria-labelledby="newTitle">
   <div class="frame" style="width:min(620px,100%)">
     <div class="mh"><h2 id="newTitle">새 프로젝트</h2><button class="btn" data-close aria-label="닫기"><span class="ic" data-i="x"></span></button></div>
@@ -552,7 +564,7 @@ function renderLog(){
   box.innerHTML=items.slice(-200).map(m=>{
     if(m.kind==='sys')return `<div class="sys ${m.err?'err':''}">${esc(m.text)}</div>`;
     const a=m.agent==='ceo'?CEO:AG[m.agent];
-    return `<article class="msg ${m.agent==='ceo'?'user':''}" style="--c:${a.c}">
+    return `<article class="msg ${m.agent==='ceo'?'user':''}" id="lm-${esc(m.id)}" style="--c:${a.c}">
       <div class="av">${m.agent==='ceo'?ceoAvatar():avatar(m.agent)}</div>
       <div><div class="who"><b style="color:${a.c}">${esc(a.nick)}</b><span>${esc(a.ko)}</span>${m.stance&&STANCE[m.stance]?`<span class="chip st-${m.stance}">${STANCE[m.stance]}</span>`:''}${m.model?`<span class="model">${esc(m.provider)} · ${esc(m.model)}${m.web!=null?` · 웹 검색 ${m.web}회`:''}</span>`:''}<time>${hhmm(m.t)}</time></div>
       <p>${esc(m.text)}</p>
@@ -567,7 +579,7 @@ function renderFilter(){
 function renderBoard(){
   const p=proj(),cols=[['todo','할 일'],['doing','진행 중'],['done','완료']];
   const liaWeb=liaCanSearch();
-  $('#board').innerHTML=cols.map(([k,v])=>{const ts=p.tasks.filter(t=>t.status===k);return `<div class="col"><h4>${v} (${ts.length})</h4>${ts.length?ts.slice(-30).reverse().map(t=>{const a=AG[t.agent]||CEO;return `<button class="task" data-task="${t.id}" style="--c:${a.c}"><span>${esc(t.title)}<small>${esc(a.nick)} · ${STAGES[t.stage]?esc(STAGES[t.stage].ko):''}${t.human&&t.status!=='done'?(liaWeb?' · <span class="human" title="리아가 다음 회의 때 인터넷으로 직접 찾아봐요. 대표님은 따로 안 하셔도 돼요">리아 조사 예정</span>':' · <span class="human" title="지금은 리아가 인터넷 검색을 못 해요 (노트북의 AI 작업실에서 열면 리아가 직접 찾아요)">대표 확인 필요</span>'):''}${t.dropped&&t.status==='done'?' · 필요 없어 정리됨':''}</small></span></button>`}).join(''):'<div class="empty">비어 있음</div>'}</div>`}).join('');
+  $('#board').innerHTML=cols.map(([k,v])=>{const ts=p.tasks.filter(t=>t.status===k);return `<div class="col"><h4>${v} (${ts.length})</h4>${ts.length?ts.slice(-30).reverse().map(t=>{const a=AG[t.agent]||CEO;return `<div class="trow"><button class="task" data-task="${t.id}" style="--c:${a.c}"><span>${esc(t.title)}<small>${esc(a.nick)} · ${STAGES[t.stage]?esc(STAGES[t.stage].ko):''}${t.human&&t.status!=='done'?(liaWeb?' · <span class="human" title="리아가 다음 회의 때 인터넷으로 직접 찾아봐요. 대표님은 따로 안 하셔도 돼요">리아 조사 예정</span>':' · <span class="human" title="지금은 리아가 인터넷 검색을 못 해요 (노트북의 AI 작업실에서 열면 리아가 직접 찾아요)">대표 확인 필요</span>'):''}${t.dropped&&t.status==='done'?' · 필요 없어 정리됨':''}</small></span></button><button class="tinfo" data-tinfo="${t.id}" title="자세히 보기" aria-label="${esc(t.title.slice(0,30))} 자세히 보기">ⓘ</button></div>`}).join(''):'<div class="empty">비어 있음</div>'}</div>`}).join('');
 }
 function renderEvidence(){
   const p=proj(),cnt=l=>p.evidence.filter(e=>e.level===l).length;
@@ -925,7 +937,8 @@ async function cleanBoard(){
   }catch(e){note('보드 정리 실패: '+errKo(e));sysMsg('보드 정리 실패: '+errKo(e),true)}
   finally{busy=false;if(ac)ac.state='idle';save();renderAll();setStatus('대기 중')}
 }
-function addTask(agent,title,stage,human){const p=proj();if(!title)return;if(p.tasks.some(t=>t.title===title&&t.status!=='done'))return;p.tasks.push({id:uid(),agent:AG[agent]?agent:'researcher',title:String(title).slice(0,160),status:'todo',stage,human:!!human,t:Date.now()})}
+let taskFrom=null;
+function addTask(agent,title,stage,human){const p=proj();if(!title)return;if(p.tasks.some(t=>t.title===title&&t.status!=='done'))return;const now=Date.now();p.tasks.push({id:uid(),agent:AG[agent]?agent:'researcher',title:String(title).slice(0,160),status:'todo',stage,human:!!human,t:now,made:now,from:taskFrom&&taskFrom.msg,round:taskFrom?taskFrom.round:p.round})}
 function sysMsg(text,err){const p=proj();p.log.push({id:uid(),kind:'sys',text,err:!!err,t:Date.now()});renderLog()}
 function normClaims(arr,p){
   if(!Array.isArray(arr))return [];
@@ -1020,6 +1033,7 @@ async function turn(step,p){
   }
   ac.state='talk';
   const msg={id:uid(),kind:'msg',agent:agentId,text:String(out.say||'(내용 없음)').slice(0,1200),stance:STANCE[out.stance]?out.stance:null,claims:normClaims(out.claims,p),t:Date.now(),...meta};
+  taskFrom={msg:msg.id,round:p.round};
   const extras=[];
   if(Array.isArray(out.risks)&&out.risks.length)extras.push('위험: '+out.risks.slice(0,3).join(' / '));
   if(Array.isArray(out.solutions))out.solutions.slice(0,4).forEach(s=>{extras.push(`해결책: ${s.title}${s.legacy_idea_id&&s.legacy_idea_id!=='null'?' ['+s.legacy_idea_id+' 재사용]':''} — ${s.desc||''}`)});
@@ -1031,7 +1045,7 @@ async function turn(step,p){
   if(step==='orchestrator:decide'){const tu=applyTaskUpdates(out.task_updates,p);if(tu)extras.push(tu)}
   if(Array.isArray(out.tasks))out.tasks.slice(0,5).forEach(x=>x&&addTask(x.agent,x.title,p.stage));
   if(extras.length)msg.extra=extras.join('\n');
-  p.log.push(msg);say(agentId,msg.text);renderLog();renderBoard();renderEvidence();
+  taskFrom=null;p.log.push(msg);say(agentId,msg.text);renderLog();renderBoard();renderEvidence();
   if(step==='orchestrator:decide')handleDecision(out,p);
   await sleep(600);ac.state='meet';
 }
@@ -1187,7 +1201,24 @@ $('#projSel').addEventListener('change',e=>{if(busy)return renderSteps();S.activ
 $('#compose').addEventListener('submit',e=>{e.preventDefault();const v=$('#ceoMsg').value.trim();if(!v)return;const p=proj();p.log.push({id:uid(),kind:'msg',agent:'ceo',text:v,t:Date.now()});$('#ceoMsg').value='';save();renderLog();say('orchestrator','대표님 지시 확인했습니다!')});
 $('#logFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;logFilter=b.dataset.f;renderFilter();renderLog()});
 $('#btnCleanBoard').addEventListener('click',cleanBoard);
-$('#board').addEventListener('click',e=>{const b=e.target.closest('[data-task]');if(!b)return;const t=proj().tasks.find(x=>x.id===b.dataset.task);t.status={todo:'doing',doing:'done',done:'todo'}[t.status];delete t.dropped;t.by='ceo';t.t=Date.now();save();renderBoard()});
+// 업무 자세히 보기: 누가·언제·어느 발언에서 나왔는지
+function taskSource(p,t){if(t.from)return p.log.find(m=>m.id===t.from)||null;
+  const at=t.made||t.t;if(!at)return null;let best=null;for(const m of p.log)if(m.kind==='msg'&&m.agent!=='ceo'&&(m.t||0)<=at+5000&&(m.t||0)>=at-10*60e3)best=m;return best}
+function openTask(id){const p=proj(),t=p.tasks.find(x=>x.id===id);if(!t)return;const a=AG[t.agent]||CEO,src=taskSource(p,t),sa=src?(AG[src.agent]||CEO):null;
+  const fmt=x=>x?new Date(x).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'-';
+  const ST={todo:'할 일',doing:'진행 중',done:t.dropped?'완료 (필요 없어 정리됨)':'완료'};
+  const mover=t.by==='ai'?'오비서 (회의 정리)':t.by==='ceo'?'대표님':'';
+  const shown=src&&p.log.slice(-200).includes(src);
+  $('#taskBody').innerHTML=`<p style="margin:0 0 12px;font-size:16px"><b>${esc(t.title)}</b></p>
+    <dl class="tdl"><dt>담당</dt><dd>${esc(a.nick)} (${esc(a.ko)})</dd><dt>상태</dt><dd>${ST[t.status]||t.status}${t.human&&t.status!=='done'?(liaCanSearch()?' · 리아 조사 예정':' · 대표 확인 필요'):''}</dd>
+    <dt>단계</dt><dd>${STAGES[t.stage]?esc(STAGES[t.stage].ko):'-'}</dd><dt>만든 때</dt><dd>${fmt(t.made||(src&&src.t)||t.t)}${t.round?` · ${t.round}번째 회의`:''}</dd>
+    ${mover?`<dt>마지막으로 옮김</dt><dd>${mover} · ${fmt(t.t)}</dd>`:''}</dl>
+    ${src?`<p class="help" style="margin:0 0 6px">이 업무가 나온 발언 — ${esc(sa.nick)} (${esc(sa.ko)})</p><div class="tquote" style="--c:${sa.c}">${esc(src.text)}${src.extra?'\n\n'+esc(src.extra):''}</div>`:'<p class="help">이 업무가 나온 발언을 찾지 못했어요 (오래된 업무예요).</p>'}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${src?`<button class="btn sm go" id="tGo" ${shown?'':'disabled title="회의실 화면에는 최근 200개 발언만 보여서 바로 갈 수 없어요"'}>회의실에서 보기</button>`:''}<button class="btn sm" data-close>닫기</button></div>`;
+  const go=$('#tGo');if(go&&shown)go.addEventListener('click',()=>{closeModal('mTask');logFilter='all';renderFilter();setTab('log');renderLog();const el=document.getElementById('lm-'+src.id);
+    if(el){el.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2500)}});
+  openModal('mTask')}
+$('#board').addEventListener('click',e=>{const ib=e.target.closest('[data-tinfo]');if(ib)return openTask(ib.dataset.tinfo);const b=e.target.closest('[data-task]');if(!b)return;const t=proj().tasks.find(x=>x.id===b.dataset.task);t.status={todo:'doing',doing:'done',done:'todo'}[t.status];delete t.dropped;t.by='ceo';t.t=Date.now();save();renderBoard()});
 $('#evForm').addEventListener('submit',e=>{e.preventDefault();const p=proj();const n=p.evidence.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0)+1;p.evidence.push({id:'E'+n,text:$('#evText').value.trim(),src:$('#evSrc').value.trim(),level:$('#evLv').value,stage:p.stage,t:Date.now()});$('#evText').value='';$('#evSrc').value='';sysMsg(`대표가 근거 E${n} [${$('#evLv').value}] 를 등록했습니다`);save();renderEvidence();say('strategist','새 근거 E'+n+' 확인!')});
 $('#evList').addEventListener('click',e=>{const ok=e.target.closest('[data-okev]');if(ok){const p=proj(),x=p.evidence.find(v=>v.id===ok.dataset.okev);if(x){x.by='ceo-checked';x.checkedT=Date.now();sysMsg(`대표가 ${x.id}를 직접 확인했습니다 (AI 교차검증 → 대표 확인)`);save();renderEvidence();renderAppr()}return}const b=e.target.closest('[data-delev]');if(!b)return;const p=proj();p.evidence=p.evidence.filter(x=>x.id!==b.dataset.delev);save();renderEvidence()});
 // 새 프로젝트 후보 결재
