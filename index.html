@@ -363,6 +363,15 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .claims{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px}
 .claims li{font-size:13px;padding:4px 6px;background:var(--paper2);border-left:4px solid var(--c);border-radius:2px;color:var(--ink2)}
 .claims li .chip{margin-right:4px;font-size:10px;padding:0 4px;border-width:1px}
+.mtg{border-bottom:2px dashed var(--line)}
+.mtg>summary{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 6px;cursor:pointer;font-family:"Galmuri11",monospace;font-size:13px;color:var(--ink);border-radius:3px}
+.mtg>summary::-webkit-details-marker{display:none}
+.mtg>summary::before{content:"▸";color:var(--ink2)}.mtg[open]>summary::before{content:"▾"}
+.mtg>summary:hover{background:var(--paper2)}
+.mtg>summary small{font-family:"Galmuri9",monospace;font-size:11px;color:var(--ink2)}
+.mtg>summary .err{color:var(--danger)}
+.mtg-body{padding:0 0 4px 0}
+.logday{margin-left:auto}
 .sys{text-align:center;font-family:"Galmuri9",monospace;font-size:12px;color:var(--ink2);padding:8px 0;border-bottom:2px dashed var(--line)}
 .sys.err{color:var(--danger)}
 .msg.user{background:linear-gradient(90deg,transparent,var(--paper2))}
@@ -629,13 +638,14 @@ function renderSteps(){
 function claimHTML(cl){
   return `<li style="--c:${cl.level==='INFERRED'?'var(--e-inf)':LV[cl.level].c}"><span class="chip" style="color:${LV[cl.level].c}">${cl.level}</span>${esc(cl.text)}${cl.ref&&cl.ref.length?` <b>(${esc(cl.ref.join(', '))})</b>`:''}</li>`;
 }
-let logFilter='all';
+let logFilter='all',logToday=false;const openMtg=new Set(),closedMtg=new Set();
 function renderLog(){
   const p=proj(),box=$('#log');
   const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
-  const items=p.log.filter(m=>logFilter==='all'||m.agent===logFilter||m.kind==='sys');
+  const d0=new Date();d0.setHours(0,0,0,0);
+  const items=p.log.filter(m=>(logFilter==='all'||m.agent===logFilter||m.kind==='sys')&&(!logToday||(m.t||0)>=d0.getTime()));
   if(!items.length){box.innerHTML='<div class="empty">아직 회의가 없습니다. 위의 <b>한 번</b> 또는 <b>자동 진행</b>을 누르면 직원들이 회의를 시작합니다.</div>';return}
-  box.innerHTML=items.slice(-200).map(m=>{
+  const one=m=>{
     if(m.kind==='sys')return `<div class="sys ${m.err?'err':''}">${esc(m.text)}</div>`;
     const a=m.agent==='ceo'?CEO:AG[m.agent];
     return `<article class="msg ${m.agent==='ceo'?'user':''}" id="lm-${esc(m.id)}" style="--c:${a.c}">
@@ -643,12 +653,22 @@ function renderLog(){
       <div><div class="who"><b style="color:${a.c}">${esc(a.nick)}</b><span>${esc(a.ko)}</span>${m.stance&&STANCE[m.stance]?`<span class="chip st-${m.stance}">${STANCE[m.stance]}</span>`:''}${m.model?`<span class="model">${esc(m.provider)} · ${esc(m.model)}${m.web!=null?` · 웹 검색 ${m.web}회`:''}</span>`:''}<time>${hhmm(m.t)}</time></div>
       <p>${esc(m.text)}</p>
       ${m.claims&&m.claims.length?`<ul class="claims">${m.claims.map(claimHTML).join('')}</ul>`:''}
-      ${m.extra?`<p class="help" style="margin-top:6px">${esc(m.extra)}</p>`:''}</div></article>`}).join('');
+      ${m.extra?`<p class="help" style="margin-top:6px">${esc(m.extra)}</p>`:''}</div></article>`};
+  // "— N번째 회의 ·" 안내 줄을 기준으로 회의별로 묶음. 마지막 회의만 펼치고 지난 회의는 접음
+  const groups=[];let g={key:'pre',head:null,items:[]};
+  for(const m of items.slice(-200)){const mm=m.kind==='sys'&&/^— (\d+)번째 회의 · (.+?) —$/.exec(m.text);
+    if(mm){if(g.items.length||g.head)groups.push(g);g={key:'r'+mm[1]+':'+m.id,head:m,no:mm[1],what:mm[2],items:[]}}else g.items.push(m)}
+  if(g.items.length||g.head)groups.push(g);
+  box.innerHTML=groups.map((g,gi)=>{const last=gi===groups.length-1,inner=g.items.map(one).join('');
+    if(!g.head)return last?inner:`<details class="mtg" data-g="${g.key}" ${openMtg.has(g.key)?'open':''}><summary>이전 기록 <small>${g.items.length}줄</small></summary><div class="mtg-body">${inner}</div></details>`;
+    const said=g.items.filter(x=>x.kind==='msg').length,err=g.items.some(x=>x.err),hd=new Date(g.head.t),tm=(hd.toDateString()===new Date().toDateString()?'':`${hd.getMonth()+1}/${hd.getDate()} `)+hhmm(g.head.t);
+    const open=last?!closedMtg.has(g.key):openMtg.has(g.key);
+    return `<details class="mtg" data-g="${g.key}" ${open?'open':''}><summary>${esc(g.no)}번째 회의 <small>${esc(g.what)} · ${tm} · 발언 ${said}개${err?' · <span class="err">오류 있음</span>':''}</small></summary><div class="mtg-body">${inner}</div></details>`}).join('');
   if(atBottom||busy)box.scrollTop=box.scrollHeight;
 }
 function renderFilter(){
   const opts=[['all','전체'],...AGENTS.map(a=>[a.id,a.nick]),['ceo','대표']];
-  $('#logFilter').innerHTML=opts.map(([k,v])=>`<button class="btn sm" data-f="${k}" aria-pressed="${logFilter===k}">${esc(v)}</button>`).join('');
+  $('#logFilter').innerHTML=opts.map(([k,v])=>`<button class="btn sm" data-f="${k}" aria-pressed="${logFilter===k}">${esc(v)}</button>`).join('')+`<button class="btn sm logday" data-day="1" aria-pressed="${logToday}">오늘만</button>`;
 }
 function renderBoard(){
   const p=proj(),cols=[['todo','할 일'],['doing','진행 중'],['done','완료']];
@@ -1295,7 +1315,8 @@ $('#btnDelProj').addEventListener('click',()=>{
   S.active=liveProjects()[0].id;save();renderAll();sysMsg(`프로젝트 "${p.name}"을(를) 지웠어요.`)});
 $('#projSel').addEventListener('change',e=>{if(busy)return renderSteps();S.active=e.target.value;auto=false;save();renderAll()});
 $('#compose').addEventListener('submit',e=>{e.preventDefault();const v=$('#ceoMsg').value.trim();if(!v)return;const p=proj();p.log.push({id:uid(),kind:'msg',agent:'ceo',text:v,t:Date.now()});$('#ceoMsg').value='';save();renderLog();say('orchestrator','대표님 지시 확인했습니다!')});
-$('#logFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;logFilter=b.dataset.f;renderFilter();renderLog()});
+$('#log').addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.mtg'))return;const k=d.dataset.g;if(d.open){openMtg.add(k);closedMtg.delete(k)}else{openMtg.delete(k);closedMtg.add(k)}},true);
+$('#logFilter').addEventListener('click',e=>{if(e.target.closest('[data-day]')){logToday=!logToday;renderFilter();renderLog();return}const b=e.target.closest('[data-f]');if(!b)return;logFilter=b.dataset.f;renderFilter();renderLog()});
 $('#btnCleanBoard').addEventListener('click',cleanBoard);
 function goAppr(p,focusId){
   if(p&&p.id!==S.active){if(busy)return setStatus('회의가 끝난 뒤에 다른 프로젝트로 갈 수 있어요','wait');S.active=p.id;auto=false;save();renderAll()}
@@ -1322,7 +1343,7 @@ function openTask(id){const p=proj(),t=p.tasks.find(x=>x.id===id);if(!t)return;c
     ${src?`<p class="help" style="margin:0 0 6px">이 업무가 나온 발언 — ${esc(sa.nick)} (${esc(sa.ko)})</p><div class="tquote" style="--c:${sa.c}">${esc(src.text)}${src.extra?'\n\n'+esc(src.extra):''}</div>`:'<p class="help">이 업무가 나온 발언을 찾지 못했어요 (오래된 업무예요).</p>'}
     <div style="display:flex;gap:8px;flex-wrap:wrap">${src?`<button class="btn sm go" id="tGo" ${shown?'':'disabled title="회의실 화면에는 최근 200개 발언만 보여서 바로 갈 수 없어요"'}>회의실에서 보기</button>`:''}<button class="btn sm" data-close>닫기</button></div>`;
   const go=$('#tGo');if(go&&shown)go.addEventListener('click',()=>{closeModal('mTask');logFilter='all';renderFilter();setTab('log');renderLog();const el=document.getElementById('lm-'+src.id);
-    if(el){el.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2500)}});
+    if(el){const dd=el.closest('details.mtg');if(dd&&!dd.open){dd.open=true}el.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2500)}});
   openModal('mTask')}
 $('#board').addEventListener('click',e=>{const ib=e.target.closest('[data-tinfo]');if(ib)return openTask(ib.dataset.tinfo);const b=e.target.closest('[data-task]');if(!b)return;const t=proj().tasks.find(x=>x.id===b.dataset.task);t.status={todo:'doing',doing:'done',done:'todo'}[t.status];delete t.dropped;t.by='ceo';t.t=Date.now();save();renderBoard()});
 $('#evForm').addEventListener('submit',e=>{e.preventDefault();const p=proj();const n=p.evidence.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0)+1;p.evidence.push({id:'E'+n,text:$('#evText').value.trim(),src:$('#evSrc').value.trim(),level:$('#evLv').value,stage:p.stage,t:Date.now()});$('#evText').value='';$('#evSrc').value='';sysMsg(`대표가 근거 E${n} [${$('#evLv').value}] 를 등록했습니다`);save();renderEvidence();say('strategist','새 근거 E'+n+' 확인!')});
