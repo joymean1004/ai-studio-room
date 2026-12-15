@@ -124,7 +124,7 @@ for (const id of ids) {
     ctx.__t0 = Date.now();
     run('roundsThisRun=0;runRound()'); await wait(300); await until('busy', 15 * 60e3);
     // 회의가 어떻게 끝났는지만 남김 (회의 내용은 공개 로그에 남기지 않음: 발언 수와 오류 종류만)
-    const r = JSON.parse(run(`JSON.stringify((()=>{const L=proj().log.filter(l=>l.t>=__t0);return {said:L.filter(l=>l.kind==='msg').length,errs:L.filter(l=>l.err).map(l=>l.text.replace(/^회의 중단: /,'').slice(0,90)),wait:proj().status==='waiting'}})())`));
+    const r = JSON.parse(run(`JSON.stringify((()=>{const L=proj().log.filter(l=>l.t>=__t0);return {said:L.filter(l=>l.kind==='msg').length,errs:L.filter(l=>l.err).map(l=>l.text.replace(/^회의 중단: /,'').replace(/ — 인터넷 연결을 확인하거나 start 파일\(프록시 모드\)로 실행해 보세요/,'').slice(0,160)),wait:proj().status==='waiting'}})())`));
     log(`  → 발언 ${r.said}번${r.wait ? ' · 대표 결재 대기로 멈춤' : ''}${r.errs.length ? ' · 오류: ' + r.errs.join(' / ') : ''}`);
   }
 }

@@ -256,6 +256,9 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
+// 쉬고 있는 연결을 서버가 먼저 끊어 버리면, 그 연결을 다시 쓰려던 요청이 "fetch failed"로 실패함 → 넉넉히 유지
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 server.listen(PORT, '0.0.0.0', () => {
   const lan = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
   console.log('\n  AI STUDIO 작업실이 열렸습니다!');
