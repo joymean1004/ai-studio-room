@@ -812,14 +812,15 @@ const capLeft=pid=>{if(!isLocal(pid))return true;if(S.usage.date!==today())S.usa
 // sys는 문자열 또는 (pid)=>문자열. 담당 AI가 웹 검색을 할 수 있는지에 따라 지시를 바꾸기 위함
 async function askAI(agentId,sys,user,opt={}){
   const pref=S.settings.roles[agentId];
-  const order=[pref,...FALLBACK].filter((v,i,a)=>v&&a.indexOf(v)===i&&hasKey(v));
+  // 무료 AI가 모두 막히면 마지막으로 내 구독 AI(Claude·GPT)가 대신함 (하루 정해 둔 횟수 안에서)
+  const order=[pref,...FALLBACK,...Object.keys(PROVIDERS).filter(isLocal)].filter((v,i,a)=>v&&a.indexOf(v)===i&&hasKey(v));
   let lastErr;
   for(const pid of order){
     if(!capLeft(pid)){markAI(pid,'cap');if(!S.usage['capMsg_'+pid]){S.usage['capMsg_'+pid]=1;sysMsg(`${PROVIDERS[pid].name}은(는) 오늘 정해둔 최대 호출 수(${S.settings.providers[pid].cap}회)를 다 썼어요. 구독 한도를 아끼려고 오늘은 무료 AI가 대신합니다.`)}continue}
     try{bump(pid);renderUsage();const s=typeof sys==='function'?sys(pid):sys;const r=await callSmart(pid,s,user,{json:true,search:!!opt.search});if(r.switched)sysMsg(`${PROVIDERS[pid].name}의 ${r.switched} 모델이 붐벼서 ${r.model}(으)로 자동 전환했습니다`);S.settings.providers[pid].ok=true;markAI(pid,'ok');renderUsage();return {...r,pid}}
     catch(e){lastErr=e;if(e.status===401||e.status===403)S.settings.providers[pid].ok=false;markAI(pid,aiState(e),errKo(e));renderUsage();sysMsg(`${AG[agentId].nick}의 ${PROVIDERS[pid].name} 호출 실패: ${errKo(e)}${order.indexOf(pid)<order.length-1?' → 다른 AI로 대신 진행':''}`,true);await sleep(800)}
   }
-  throw lastErr||new Error('사용 가능한 API 키가 없습니다');
+  throw lastErr||new Error('지금 쓸 수 있는 AI가 없어요 (키가 없거나 오늘 정한 횟수를 다 씀)');
 }
 function parseJSON(t){
   let s=String(t).trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');
