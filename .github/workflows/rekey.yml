@@ -1,0 +1,39 @@
+name: 기록 비밀번호 바꾸기
+
+# 쓰는 법: 비밀 금고에 STUDIO_PASSWORD_NEW(새 비밀번호)를 넣고 Actions에서 "Run workflow".
+# 성공하면 STUDIO_PASSWORD를 같은 새 비밀번호로 바꾸고, STUDIO_PASSWORD_NEW는 지우세요.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: studio-meeting   # 자동 회의와 동시에 돌지 않게
+  cancel-in-progress: false
+
+jobs:
+  rekey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STUDIO_PASSWORD: ${{ secrets.STUDIO_PASSWORD }}
+      STUDIO_PASSWORD_NEW: ${{ secrets.STUDIO_PASSWORD_NEW }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 새 비밀번호로 다시 잠그기
+        run: node cloud/rekey.mjs
+      - name: 저장
+        run: |
+          git config user.name "ai-studio-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/studio.enc.json
+          git commit -m "studio: 기록 비밀번호 바꿈"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
