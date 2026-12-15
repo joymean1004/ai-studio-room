@@ -143,6 +143,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
       <h2 id="pipeTitle">사업 발굴 파이프라인</h2>
       <label class="sr" for="projSel">프로젝트 선택</label>
       <select class="inp" id="projSel"></select>
+      <button class="btn sm" id="btnDelProj" title="지금 고른 프로젝트를 목록에서 지워요 (중복·필요 없는 프로젝트 정리용)">삭제</button>
       <button class="btn sm go" id="btnScout" title="리아가 웹에서 새로운 변화를 찾고, 세오가 걸러서 새 프로젝트 후보를 승인함에 올려요"><span class="ic" data-i="search"></span>새 아이디어 찾기</button>
       <button class="btn sm" id="btnNew"><span class="ic" data-i="plus"></span>새 프로젝트</button>
     </div>
@@ -474,7 +475,12 @@ if(!S||!S.projects||!S.projects.length)S=defaults();
   // v5: 노아=메타 Muse(OpenRouter), 하나=Gemini (예전 기본 배정 그대로일 때만)
   if(S.settings._modelVer<5){const r=S.settings.roles;if(r.builder==='openrouter')r.builder='gemini';if(r.operator==='groq')r.operator='openrouter';S.settings._modelVer=5}}
 function save(push){try{if(push!==false){S.upd=Date.now();const a=S.projects.find(p=>p.id===S.active);if(a)a.upd=S.upd}localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(push!==false)try{syQueue()}catch(e){}}
-const proj=()=>S.projects.find(p=>p.id===S.active)||S.projects[0];
+const liveProjects=()=>S.projects.filter(p=>!p.deleted);
+const proj=()=>{const L=liveProjects();return L.find(p=>p.id===S.active)||L[0]||S.projects[0]};
+// 삭제한 프로젝트는 '지움 표시'만 남겨서 다른 기기·클라우드와 합칠 때 되살아나지 않게 함
+const tombstone=p=>({id:p.id,name:p.name,deleted:true,status:'killed',upd:Date.now(),stage:0,stageRound:0,round:0,log:[],tasks:[],evidence:[],approvals:[]});
+// 아직 아무것도 안 한 빈 프로젝트 (처음 화면의 샘플 등)
+const pristine=p=>!p.deleted&&!p.round&&!(p.evidence||[]).length&&!(p.tasks||[]).length&&!(p.approvals||[]).length;
 let localOK={};// 서버가 알려준 구독 AI 상태 {claude:{ready,note},codex:{...}}
 const hasKey=pid=>{const c=S.settings.providers[pid];if(!c)return false;if(isLocal(pid))return !!(c.on&&localOK[pid]&&localOK[pid].ready);return !!c.key.trim()};
 const anyKey=()=>Object.keys(PROVIDERS).some(hasKey);
@@ -531,7 +537,7 @@ function renderSteps(){
   $('#steps').innerHTML=STAGES.map((s,i)=>`<li class="step ${i<p.stage?'done':''} ${i===p.stage?'now':''}" ${i===p.stage?'aria-current="step"':''}>${svgPx(STAGE_IC[i],STAGE_PAL[i])}<b>${i+1}. ${esc(s.ko)}</b><span>${esc(s.k)}</span></li>`).join('');
   const st=STAGES[p.stage];
   $('#goal').innerHTML=`<strong>${p.status==='killed'?'종료된 프로젝트':p.status==='hold'?'보류 중':'지금 단계'}: ${esc(st.ko)}</strong> · ${esc(st.goal)}`;
-  $('#projSel').innerHTML=S.projects.map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)}${x.status==='killed'?' (종료)':''}</option>`).join('');
+  $('#projSel').innerHTML=liveProjects().map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)}${x.status==='killed'?' (종료)':''}</option>`).join('');
 }
 function claimHTML(cl){
   return `<li style="--c:${cl.level==='INFERRED'?'var(--e-inf)':LV[cl.level].c}"><span class="chip" style="color:${LV[cl.level].c}">${cl.level}</span>${esc(cl.text)}${cl.ref&&cl.ref.length?` <b>(${esc(cl.ref.join(', '))})</b>`:''}</li>`;
@@ -993,9 +999,9 @@ function handleDecision(out,p){
 }
 let busy=false,auto=false,stopReq=false,roundsThisRun=0,autoDone={};
 // 자동 진행: 진행할 수 있는 프로젝트를 번갈아 회의 (결재 대기·보류·종료는 건너뜀, 프로젝트마다 최대 회의 수까지)
-const canRun=x=>!['killed','hold','waiting'].includes(x.status);
+const canRun=x=>!x.deleted&&!['killed','hold','waiting'].includes(x.status);
 function nextAutoProject(afterId){
-  const L=S.projects,i=Math.max(0,L.findIndex(x=>x.id===afterId));
+  const L=liveProjects(),i=Math.max(0,L.findIndex(x=>x.id===afterId));
   for(let k=1;k<=L.length;k++){const x=L[(i+k)%L.length];if(canRun(x)&&(autoDone[x.id]||0)<S.settings.maxRounds)return x}
   return null}
 function startAuto(){
@@ -1044,7 +1050,7 @@ async function runScout(){
   sysMsg(`— 신호 탐색: 리아가 새로운 변화를 찾고, 세오가 걸러냅니다${isDemo()?' (데모 샘플)':''} —`);
   gather();await sleep(reduce?100:1500);
   try{
-    const seen=[...S.projects.map(x=>x.name),...S.scout.seen].slice(-40);
+    const seen=[...liveProjects().map(x=>x.name),...S.scout.seen].slice(-40);
     const ctx=`[대표 조건] ${S.scout.cons||'(없음)'}\n[관심 분야] ${S.scout.focus||'(정하지 않음 — 여러 분야를 넓게)'}\n[이미 본 주제 — 다시 내지 말 것]\n${seen.map(s=>'- '+s).join('\n')||'(없음)'}\n[오늘 날짜] ${new Date().toLocaleDateString('ko-KR')}`;
     // 1) 리아: 변화 찾기
     let out,meta={},r;const ra=actors.researcher;ra.state='think';
@@ -1118,6 +1124,12 @@ $('#btnStep').addEventListener('click',()=>{roundsThisRun=0;runRound()});
 $('#btnAuto').addEventListener('click',()=>{if(auto){auto=false;stopReq=true;setStatus('이번 발언이 끝나면 멈춥니다');renderAll()}else startAuto()});
 function applyTheme(){const t=S.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;$('#btnTheme').innerHTML=`<span class="ic" data-i="${t==='dark'?'sun':'moon'}"></span>`;$('#btnTheme').setAttribute('aria-label',t==='dark'?'라이트 모드로':'다크 모드로');icons($('#btnTheme'))}
 $('#btnTheme').addEventListener('click',()=>{S.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';save();applyTheme()});
+$('#btnDelProj').addEventListener('click',()=>{
+  if(busy)return setStatus('회의가 끝난 뒤에 지울 수 있어요','wait');
+  const p=proj(),L=liveProjects();if(L.length<2)return setStatus('프로젝트가 하나뿐이라 지울 수 없어요','wait');
+  if(!b2('btnDelProj',`"${p.name.slice(0,12)}" 지우기? 다시 누르기`))return;
+  auto=false;const i=S.projects.indexOf(p);S.projects[i]=tombstone(p);
+  S.active=liveProjects()[0].id;save();renderAll();sysMsg(`프로젝트 "${p.name}"을(를) 지웠어요.`)});
 $('#projSel').addEventListener('change',e=>{if(busy)return renderSteps();S.active=e.target.value;auto=false;save();renderAll()});
 $('#compose').addEventListener('submit',e=>{e.preventDefault();const v=$('#ceoMsg').value.trim();if(!v)return;const p=proj();p.log.push({id:uid(),kind:'msg',agent:'ceo',text:v,t:Date.now()});$('#ceoMsg').value='';save();renderLog();say('orchestrator','대표님 지시 확인했습니다!')});
 $('#logFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;logFilter=b.dataset.f;renderFilter();renderLog()});
@@ -1256,12 +1268,15 @@ async function studioDecrypt(file,pass){if(!file||file.format!=='ai-studio-enc-1
 function byId(a,b,pick){const m=new Map();for(const x of a||[])m.set(x.id,x);for(const y of b||[]){const x=m.get(y.id);m.set(y.id,x?pick(x,y):y)}return [...m.values()]}
 const lastT=p=>Math.max(p.upd||0,...(p.log||[]).map(l=>l.t||0),0);
 const decided=(x,y)=>{if(x.status==='pending'&&y.status!=='pending')return y;if(y.status==='pending'&&x.status!=='pending')return x;return (y.t||0)>(x.t||0)?y:x};
-function mergeProject(a,b){const base=lastT(b)>lastT(a)?b:a;
+function mergeProject(a,b){if(a.deleted||b.deleted)return a.deleted?a:b;const base=lastT(b)>lastT(a)?b:a;
   const m={...base,log:byId(a.log,b.log,(x,y)=>x).sort((x,y)=>(x.t||0)-(y.t||0)).slice(-600),evidence:byId(a.evidence,b.evidence,(x,y)=>x),tasks:byId(a.tasks,b.tasks,(x,y)=>(y.t||0)>(x.t||0)?y:x),approvals:byId(a.approvals,b.approvals,decided)};
   if(m.status==='waiting'&&!m.approvals.some(x=>x.status==='pending'&&x.type!=='evidence'))m.status='idle';
   if(m.status==='running')m.status='idle';return m}
 function mergeState(local,remote){if(!remote)return local;const out={...local};
-  out.projects=byId(local.projects,remote.projects,mergeProject);
+  // 처음 연결할 때: 이 기기에만 있는 빈 샘플 프로젝트가 금고의 같은 이름 프로젝트와 겹치면 빈 쪽은 버림
+  const rNames=new Set((remote.projects||[]).filter(p=>!p.deleted).map(p=>p.name)),rIds=new Set((remote.projects||[]).map(p=>p.id));
+  const lp=(local.projects||[]).filter(p=>local._synced||rIds.has(p.id)||!(pristine(p)&&rNames.has(p.name)));
+  out.projects=byId(lp,remote.projects,mergeProject);
   out.ideas=byId(local.ideas,remote.ideas,(x,y)=>x);
   const ls=local.scout||{inbox:[],seen:[]},rs=remote.scout||{inbox:[],seen:[]};
   out.scout={...ls,inbox:byId(ls.inbox,rs.inbox,decided).slice(-60),seen:[...new Set([...(ls.seen||[]),...(rs.seen||[])])].slice(-80)};
@@ -1276,7 +1291,7 @@ function syNote(t,bad){const el=document.getElementById('syMsg');if(el){el.textC
 async function syncPull(quiet){if(!syOn()||syBusy)return false;syBusy=true;
   try{const {file}=await ghGet();if(!file){syNote('아직 GitHub에 기록이 없어요. "지금 올리기"로 첫 기록을 올려 주세요.');return false}
     const remote=await studioDecrypt(file,SY.pass);const before=JSON.stringify(shared(S));
-    Object.assign(S,mergeState(S,remote));if(!S.projects.some(p=>p.id===S.active))S.active=S.projects[0].id;
+    Object.assign(S,mergeState(S,remote));S._synced=true;if(!liveProjects().some(p=>p.id===S.active))S.active=(liveProjects()[0]||S.projects[0]).id;
     const changed=JSON.stringify(shared(S))!==before;save(false);renderAll();if(!changed)syLast=syHash();
     syNote(`받아오기 완료 (${new Date(file.saved).toLocaleString('ko-KR')}에 저장된 기록)`);if(changed&&!quiet)sysMsg('GitHub에서 최신 회의 기록을 받아와 합쳤어요.');
     return changed}
