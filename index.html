@@ -198,7 +198,8 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 @media (max-width:700px){.board{grid-template-columns:minmax(0,1fr)}}
 </style>
       <div class="panel" id="p-tasks" role="tabpanel">
-        <h3>업무 보드 <span class="help" style="display:inline">· 카드를 누르면 상태가 바뀝니다</span></h3>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px"><h3 style="margin:0;margin-right:auto">업무 보드 <span class="help" style="display:inline">· 카드를 누르면 상태가 바뀝니다 · 회의 끝에 오비서가 정리해요</span></h3><button class="btn sm" id="btnCleanBoard" title="오비서가 쌓인 카드를 회의 기록·근거 창고와 비교해서 끝난 일과 필요 없는 일을 정리해요 (회의는 안 해요)">보드 정리</button></div>
+        <p class="help" id="cleanMsg" style="margin:0 0 8px"></p>
         <div class="board" id="board"></div>
       </div>
 
@@ -883,14 +884,43 @@ function context(p,step){
 let taskRefs={};
 // 회의 마무리 때 오비서가 업무 보드 카드를 옮김: done(끝냄) / doing(시작함) / drop(이제 필요 없음 → 완료 칸으로)
 function applyTaskUpdates(list,p){
-  if(!Array.isArray(list))return '';const n={done:0,doing:0,drop:0};
-  list.slice(0,12).forEach(u=>{if(!u)return;const id=taskRefs[String(u.id||'').trim().toUpperCase()];const st=String(u.status||'').toLowerCase();
+  const n={done:0,doing:0,drop:0};applyTaskUpdates.last=n;if(!Array.isArray(list))return '';
+  list.slice(0,40).forEach(u=>{if(!u)return;const id=taskRefs[String(u.id||'').trim().toUpperCase()];const st=String(u.status||'').toLowerCase();
     const t=id&&p.tasks.find(x=>x.id===id);if(!t||!(st in n))return;
     if(st==='doing'){if(t.status!=='todo')return;t.status='doing'}
-    else{t.status='done';if(st==='drop')t.dropped=true}
+    else{if(t.status==='done')return;t.status='done';if(st==='drop')t.dropped=true}
     t.t=Date.now();t.by='ai';n[st]++});
   const parts=[n.done&&`완료 ${n.done}`,n.doing&&`진행 중 ${n.doing}`,n.drop&&`필요 없어 정리 ${n.drop}`].filter(Boolean);
   return parts.length?'업무 보드 정리: '+parts.join(' · '):''}
+// 보드 정리: 회의 없이 오비서만 불러 쌓인 카드를 한 번에 정리 (30개씩 나눠서)
+async function cleanBoard(){
+  const note=t=>{const el=$('#cleanMsg');if(el)el.textContent=t};
+  if(busy)return note('회의가 끝난 뒤에 눌러 주세요.');
+  if(isDemo())return note('데모 모드에서는 보드 정리를 할 수 없어요. 설정에서 실제 AI를 연결해 주세요.');
+  if(!anyKey())return openSettings();
+  const p=proj(),open=p.tasks.filter(t=>t.status!=='done');
+  if(!open.length)return note('정리할 카드가 없어요. 열린 업무가 하나도 없어요.');
+  busy=true;renderAll();setStatus('오비서가 업무 보드를 정리하는 중…','run');const ac=actors.orchestrator;if(ac)ac.state='think';
+  const ev=p.evidence.map(e=>`${e.id} [${e.level}] ${e.text}`).join('\n')||'(없음)';
+  const recent=p.log.filter(m=>m.kind==='msg').slice(-30).map(m=>`${m.agent==='ceo'?'대표':(AG[m.agent]||{}).nick||m.agent}: ${String(m.text).slice(0,220)}${m.extra?' / '+String(m.extra).slice(0,200):''}`).join('\n')||'(없음)';
+  const sys=`너는 1인 AI 사업 스튜디오의 오케스트레이터 오비서다. 지금은 회의가 아니라 업무 보드 정리 시간이다. 회의 기록과 근거 창고를 보고, 열린 업무 각각이 이미 끝났는지(done), 방향이 바뀌거나 중복이라 이제 필요 없는지(drop), 아직 해야 하는지(그대로) 판단해라. 확실하지 않으면 그대로 둔다(적지 않는다). 같은 내용의 업무가 여러 개면 하나만 남기고 나머지는 drop. 반드시 JSON 하나로만 답한다: {"say":"정리 결과 한두 문장","task_updates":[{"id":"T번호","status":"done|drop"}]}`;
+  const n={done:0,drop:0};let says=[];
+  try{
+    for(let i=0;i<open.length;i+=30){
+      const chunk=open.slice(i,i+30);taskRefs={};chunk.forEach((t,j)=>taskRefs['T'+(j+1)]=t.id);
+      const list=chunk.map((t,j)=>`- T${j+1} ${(AG[t.agent]||CEO).nick}: ${t.title}${t.status==='doing'?' (진행 중)':''}`).join('\n');
+      const user=`[프로젝트] ${p.name}\n[현재 단계] ${p.stage+1}/7 ${STAGES[p.stage].ko}\n[근거 창고]\n${ev}\n[최근 회의 기록]\n${recent}\n[정리할 열린 업무]\n${list}`;
+      setStatus(`오비서가 업무 보드를 정리하는 중… (${Math.min(i+30,open.length)}/${open.length})`,'run');
+      const r=await askAI('orchestrator',sys,user);const out=parseJSON(r.text);
+      const ups=(Array.isArray(out.task_updates)?out.task_updates:[]).filter(u=>u&&/^(done|drop)$/i.test(String(u.status||'')));
+      applyTaskUpdates(ups,p);n.done+=applyTaskUpdates.last.done;n.drop+=applyTaskUpdates.last.drop;if(out.say)says.push(String(out.say).slice(0,300));
+    }
+    const left=p.tasks.filter(t=>t.status!=='done').length;
+    const msg=`보드 정리 끝 — 완료 ${n.done} · 필요 없어 정리 ${n.drop} · 남은 할 일 ${left}`;
+    sysMsg(msg+(says.length?` (오비서: ${says.join(' ')})`:''));note(msg);
+  }catch(e){note('보드 정리 실패: '+errKo(e));sysMsg('보드 정리 실패: '+errKo(e),true)}
+  finally{busy=false;if(ac)ac.state='idle';save();renderAll();setStatus('대기 중')}
+}
 function addTask(agent,title,stage,human){const p=proj();if(!title)return;if(p.tasks.some(t=>t.title===title&&t.status!=='done'))return;p.tasks.push({id:uid(),agent:AG[agent]?agent:'researcher',title:String(title).slice(0,160),status:'todo',stage,human:!!human,t:Date.now()})}
 function sysMsg(text,err){const p=proj();p.log.push({id:uid(),kind:'sys',text,err:!!err,t:Date.now()});renderLog()}
 function normClaims(arr,p){
@@ -1146,6 +1176,7 @@ $('#btnDelProj').addEventListener('click',()=>{
 $('#projSel').addEventListener('change',e=>{if(busy)return renderSteps();S.active=e.target.value;auto=false;save();renderAll()});
 $('#compose').addEventListener('submit',e=>{e.preventDefault();const v=$('#ceoMsg').value.trim();if(!v)return;const p=proj();p.log.push({id:uid(),kind:'msg',agent:'ceo',text:v,t:Date.now()});$('#ceoMsg').value='';save();renderLog();say('orchestrator','대표님 지시 확인했습니다!')});
 $('#logFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;logFilter=b.dataset.f;renderFilter();renderLog()});
+$('#btnCleanBoard').addEventListener('click',cleanBoard);
 $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-task]');if(!b)return;const t=proj().tasks.find(x=>x.id===b.dataset.task);t.status={todo:'doing',doing:'done',done:'todo'}[t.status];delete t.dropped;t.by='ceo';t.t=Date.now();save();renderBoard()});
 $('#evForm').addEventListener('submit',e=>{e.preventDefault();const p=proj();const n=p.evidence.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0)+1;p.evidence.push({id:'E'+n,text:$('#evText').value.trim(),src:$('#evSrc').value.trim(),level:$('#evLv').value,stage:p.stage,t:Date.now()});$('#evText').value='';$('#evSrc').value='';sysMsg(`대표가 근거 E${n} [${$('#evLv').value}] 를 등록했습니다`);save();renderEvidence();say('strategist','새 근거 E'+n+' 확인!')});
 $('#evList').addEventListener('click',e=>{const ok=e.target.closest('[data-okev]');if(ok){const p=proj(),x=p.evidence.find(v=>v.id===ok.dataset.okev);if(x){x.by='ceo-checked';x.checkedT=Date.now();sysMsg(`대표가 ${x.id}를 직접 확인했습니다 (AI 교차검증 → 대표 확인)`);save();renderEvidence();renderAppr()}return}const b=e.target.closest('[data-delev]');if(!b)return;const p=proj();p.evidence=p.evidence.filter(x=>x.id!==b.dataset.delev);save();renderEvidence()});
