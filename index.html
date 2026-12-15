@@ -329,10 +329,19 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 <style>
 .idea{padding:8px 0;border-top:2px dashed var(--line);font-size:14px}
 .idea b{font-family:"Galmuri11",monospace;font-size:13px;margin-right:6px}
+.past{margin-bottom:16px;padding-bottom:10px;border-bottom:3px solid var(--line)}
+.past>summary{cursor:pointer;list-style:none}.past>summary::-webkit-details-marker{display:none}
+.past>summary::before{content:"▸ ";color:var(--ink2)}.past[open]>summary::before{content:"▾ "}
+.pastrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 0;border-top:2px dashed var(--line)}
+.pastrow .pm{flex:1 1 240px;min-width:0}.pastrow .pm b{font-family:"Galmuri11",monospace}
+.pastrow .pm p{margin:4px 0 0;font-size:13px;color:var(--ink2);overflow-wrap:anywhere}
 .ideabar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .ideabar .inp{flex:1 1 200px}
 </style>
       <div class="panel" id="p-ideas" role="tabpanel">
+        <details class="past" id="pastBox"><summary><h3 style="display:inline">지난 아이디어 창고 <span class="chip" id="pastCnt">0개</span></h3></summary>
+          <p class="help" style="margin:8px 0">종료하거나 보류한 프로젝트예요. 지우지 않고 이유와 함께 보관해요. 리아는 새 아이디어를 찾을 때 여기를 보고 비슷한 걸 다시 가져오지 않아요.</p>
+          <div id="pastList"></div></details>
         <h3>Legacy 아이디어 창고 <span class="chip" id="ideaCnt">0개</span></h3>
         <p class="help" style="margin-bottom:10px">기존 110개 아이디어는 출발점이 아니라 재료입니다. "해결책 실험실" 단계에서 빌더가 여기서 먼저 재사용할 아이디어를 찾습니다.</p>
         <div class="ideabar"><label class="sr" for="ideaQ">아이디어 검색</label><input class="inp" id="ideaQ" placeholder="검색"><button class="btn sm" id="btnIdeaImp">붙여넣어 가져오기</button></div>
@@ -635,7 +644,7 @@ function renderSteps(){
   $('#prog').innerHTML=`<span class="pd" aria-hidden="true">${STAGES.map((x,i)=>`<i class="${i<p.stage?'done':i===p.stage?'now':''}"></i>`).join('')}</span><span class="stg"><small>${p.stage+1}/7</small>${esc(st.ko)}${p.status==='killed'?' (종료)':p.status==='hold'?' (보류)':''}</span>`;
   $('#prog').setAttribute('aria-label',`진행 단계 ${p.stage+1}/7 ${st.ko}`);
   $('#goal').innerHTML=`<strong>${p.status==='killed'?'종료된 프로젝트':p.status==='hold'?'보류 중':'지금 단계'}: ${esc(st.ko)}</strong> · ${esc(st.goal)}`;
-  $('#projSel').innerHTML=liveProjects().map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)} · ${(x.stage||0)+1}단계 · 회의 ${x.round||0}번 · 근거 ${(x.evidence||[]).length}개${x.status==='killed'?' (종료)':x.status==='hold'?' (보류)':''}</option>`).join('');
+  $('#projSel').innerHTML=liveProjects().filter(x=>!archived(x)||x.id===p.id).map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)} · ${(x.stage||0)+1}단계 · 회의 ${x.round||0}번 · 근거 ${(x.evidence||[]).length}개${x.status==='killed'?' (종료)':x.status==='hold'?' (보류)':''}</option>`).join('');
 }
 function claimHTML(cl){
   return `<li style="--c:${cl.level==='INFERRED'?'var(--e-inf)':LV[cl.level].c}"><span class="chip" style="color:${LV[cl.level].c}">${cl.level}</span>${esc(cl.text)}${cl.ref&&cl.ref.length?` <b>(${esc(cl.ref.join(', '))})</b>`:''}</li>`;
@@ -704,16 +713,17 @@ function renderAppr(){
     let btns='';
     if(a.type==='advance')btns=`<button class="btn go" data-ap="${a.id}" data-v="approve">${esc(a.okLabel||'승인')}</button><button class="btn" data-ap="${a.id}" data-v="reject">아직 아니다 (더 조사)</button>`;
     else if(a.type==='gohold')btns=`<button class="btn go" data-ap="${a.id}" data-v="GO">GO</button><button class="btn" data-ap="${a.id}" data-v="HOLD">HOLD</button><button class="btn" data-ap="${a.id}" data-v="KILL" style="color:var(--danger)">KILL</button>`;
+    else if(a.type==='stall')btns=`<button class="btn go" data-ap="${a.id}" data-v="MORE3">3번 더 해 보기</button><button class="btn" data-ap="${a.id}" data-v="HOLD">보류</button><button class="btn" data-ap="${a.id}" data-v="KILL" style="color:var(--danger)">종료</button>`;
     else if(a.type==='kill')btns=`<button class="btn" data-ap="${a.id}" data-v="KILL" style="color:var(--danger)">종료에 동의</button><button class="btn go" data-ap="${a.id}" data-v="reject">계속 진행</button>`;
     else btns=`<button class="btn go" data-ap="${a.id}" data-v="answer">답변 보내기</button><button class="btn" data-ap="${a.id}" data-v="skip">넘어가기</button>`;
-    return `<div class="ap"><h4>${esc(a.title)}</h4><p>${esc(a.question)}</p>${a.type!=='ask'?gateHTML(p):''}${a.type==='ask'||a.type==='advance'||a.type==='gohold'?`<label class="sr" for="ans-${a.id}">메모</label><textarea class="inp" id="ans-${a.id}" placeholder="${a.type==='ask'?'답변을 적어주세요':'(선택) 이유나 지시를 남기면 직원들이 참고합니다'}"></textarea>`:''}<div class="row">${btns}</div></div>`}).join(''):(scHTML?'':'<div class="empty">결재할 일이 없습니다. 단계를 넘어가거나 중요한 결정이 필요할 때 여기에 올라옵니다.</div>'));
+    return `<div class="ap"><h4>${esc(a.title)}</h4><p>${esc(a.question)}</p>${a.type!=='ask'?gateHTML(p):''}${a.type==='ask'||a.type==='advance'||a.type==='gohold'||a.type==='stall'||a.type==='kill'?`<label class="sr" for="ans-${a.id}">메모</label><textarea class="inp" id="ans-${a.id}" placeholder="${a.type==='ask'?'답변을 적어주세요':'(선택) 이유나 지시를 남기면 직원들이 참고합니다'}"></textarea>`:''}<div class="row">${btns}</div></div>`}).join(''):(scHTML?'':'<div class="empty">결재할 일이 없습니다. 단계를 넘어가거나 중요한 결정이 필요할 때 여기에 올라옵니다.</div>'));
 }
 // 결재 알림판: 모든 프로젝트의 결재를 한곳에 모음
 function inboxItems(){
   const items=[];
   for(const p of liveProjects()){
     for(const a of p.approvals.filter(blocking)){
-      const k=a.type==='advance'?['k-stage','단계 이동']:a.type==='ask'?['k-ask','질문']:a.type==='kill'?['k-kill','종료 제안']:a.type==='gohold'?['k-kill','사업성 판단']:['k-stage','결재'];
+      const k=a.type==='advance'?['k-stage','단계 이동']:a.type==='ask'?['k-ask','질문']:a.type==='kill'?['k-kill','종료 제안']:a.type==='gohold'?['k-kill','사업성 판단']:a.type==='stall'?['k-kill','정체 점검']:['k-stage','결재'];
       items.push({p,a,k,text:a.type==='ask'?`대표님께 질문: “${a.question}”`:a.title,quick:a.type==='advance'?'approve':null,label:a.type==='ask'?'답하기':'보기'})}
     const ev=p.approvals.filter(a=>a.type==='evidence'&&a.status==='pending'&&!(a.auto&&a.auto.state==='checking'));
     if(ev.length)items.push({p,k:['k-evi','근거'],text:`근거 후보 ${ev.length}개 — 사람이 확인 필요`,label:'보기'});
@@ -729,7 +739,12 @@ function renderInbox(){
   const bb=$('#bbBadge');bb.hidden=!n;bb.textContent='결재 '+n;
   $('#irows').innerHTML=items.map((x,i)=>`<li class="irow ${x.k[0]}"><span class="chip kind">${x.k[1]}</span><span class="txt">${x.p?`<b>${esc(x.p.name)}</b> — `:''}${esc(x.text)}</span><span class="acts">${x.quick&&!busy?`<button class="btn sm go" data-iq="${i}">승인</button>`:''}<button class="btn sm ${x.a&&x.a.type==='ask'?'go':''}" data-iv="${i}">${x.label}</button></span></li>`).join('');
 }
-function renderIdeas(){
+function renderPast(){
+  const L=liveProjects().filter(archived).sort((a,b)=>(b.endedAt||0)-(a.endedAt||0));
+  $('#pastCnt').textContent=L.length+'개';
+  $('#pastList').innerHTML=L.length?L.map(x=>`<div class="pastrow"><div class="pm"><b>${esc(x.name)}</b> <span class="chip">${x.status==='hold'?'보류':'종료'}</span> <small class="help" style="display:inline">${esc(STAGES[x.endStage??x.stage].ko)} 단계 · 회의 ${x.round||0}번 · 근거 ${(x.evidence||[]).length}개${x.endedAt?' · '+new Date(x.endedAt).toLocaleDateString('ko-KR'):''}</small><p>이유: ${esc(x.endReason||'기록 없음')}</p></div><button class="btn sm" data-revive="${esc(x.id)}">다시 살리기</button><button class="btn sm" data-peek="${esc(x.id)}">기록 보기</button></div>`).join(''):'<div class="empty">아직 접은 프로젝트가 없어요.</div>';
+}
+function renderIdeas(){renderPast();
   const q=($('#ideaQ').value||'').trim().toLowerCase();
   const list=S.ideas.filter(i=>!q||(i.title+' '+i.desc).toLowerCase().includes(q));
   $('#ideaCnt').textContent=S.ideas.length+'개';
@@ -982,7 +997,7 @@ function schemaFor(step,p,web){
       return `{"say":"MVP 범위와 출시 후 측정할 지표 (4문장 이내)","tasks":[{"agent":"builder","title":"개발 업무 한 줄"}],"stance":"agree|oppose|hold"}`;
     case 'orchestrator:decide':{
       const d=p.stage===5?'"decision":"more|go|hold|kill"':p.stage===6?'"decision":"more|advance|back"':'"decision":"more|advance|ask_user|kill"';
-      return `{"say":"오늘 회의 결론. 근거(E번호)와 추론을 구분해서 (3문장 이내)",${d},"question":"대표에게 물을 질문 (ask_user일 때만, 아니면 빈 문자열)","task_updates":[{"id":"열린 업무의 T번호","status":"done|doing|drop"}],"tasks":[{"agent":"researcher|strategist|builder|operator","title":"다음 업무 한 줄"}]}`}
+      return `{"say":"오늘 회의 결론. 근거(E번호)와 추론을 구분해서 (3문장 이내)",${d},"question":"대표에게 물을 질문 (ask_user일 때만, 아니면 빈 문자열)","reason":"kill이나 hold일 때 그 이유와 근거 번호(E번호) 한두 문장, 아니면 빈 문자열","task_updates":[{"id":"열린 업무의 T번호","status":"done|doing|drop"}],"tasks":[{"agent":"researcher|strategist|builder|operator","title":"다음 업무 한 줄"}]}`}
     case 'operator':return `{"say":"회의록 3줄 요약 (줄바꿈으로 구분)","next":["다음에 할 일 한 줄"]}`;
   }
 }
@@ -993,7 +1008,7 @@ function stepGuide(step,p,web){
    researcher:p.stage<=2?'관련 사람들의 행동 변화와 문제를 가설로 정리하고, 그것을 확인하려면 사람이 어디서 무엇을 찾아봐야 하는지 구체적 조사 요청을 2~4개 만들어라. 근거 창고에 근거가 있으면 E번호를 붙여 활용해라.':'지금 단계에 필요한 시장·고객 정보를 정리하고, 확인이 필요한 조사 요청을 만들어라.',
    strategist:'앞 발언들을 검토해라. 근거 창고의 실제 근거와 AI 추론을 엄격히 구분하고, 근거가 부족하면 반대(oppose)나 보류(hold)를 선택해라.',
    builder:p.stage===3?'Legacy 아이디어 창고에서 이 문제를 풀 수 있는 아이디어를 먼저 찾아 재사용하거나 수정하고, 없으면 새 해결책을 만들어 2~3개 비교해라.':'',
-   'orchestrator:decide':`발언들과 근거 창고를 비교해 다음 행동을 정해라. 실제 근거(OBSERVED 이상)가 부족하면 다음 단계로 넘어가지 말고 more를 선택해라. 같은 단계에서 이미 ${p.stageRound}번 회의했다. 대표의 결정이 꼭 필요하면 ask_user. 리아가 찾은 "근거 후보"는 대표가 승인함에서 따로 확인하므로, 근거 후보 승인을 묻는 데 ask_user를 쓰지 마라(그럴 땐 more). 또 [열린 업무]를 보고, 이번 회의 발언으로 실제로 끝난 업무는 done, 이번에 시작한 업무는 doing, 방향이 바뀌어 이제 필요 없는 업무는 drop으로 task_updates에 T번호와 함께 적어라. 확실하지 않으면 적지 말고 그대로 둬라. 이미 열린 업무와 같은 내용은 tasks에 다시 만들지 마라.`,
+   'orchestrator:decide':`발언들과 근거 창고를 비교해 다음 행동을 정해라. 실제 근거(OBSERVED 이상)가 부족하면 다음 단계로 넘어가지 말고 more를 선택해라. 같은 단계에서 이미 ${p.stageRound}번 회의했다. 대표의 결정이 꼭 필요하면 ask_user. 단, 무작정 더 조사만 반복하지 마라. 근거를 보니 다음 중 하나라면 kill을 고르고 reason에 이유와 E번호를 적어라: 이미 무료·기존 방법으로 충분히 잘 해결되고 있음 / 돈을 낼 사람이 보이지 않음 / 큰 회사나 기존 서비스가 시장을 꽉 잡고 있음 / 1인이 작은 비용으로 하기엔 너무 큼 / 여러 번 찾아도 문제를 겪는 사람의 실제 흔적이 거의 없음. 같은 단계에서 5번 넘게 회의했는데도 결론이 안 나면 그 자체가 신호다. 리아가 찾은 "근거 후보"는 대표가 승인함에서 따로 확인하므로, 근거 후보 승인을 묻는 데 ask_user를 쓰지 마라(그럴 땐 more). 또 [열린 업무]를 보고, 이번 회의 발언으로 실제로 끝난 업무는 done, 이번에 시작한 업무는 doing, 방향이 바뀌어 이제 필요 없는 업무는 drop으로 task_updates에 T번호와 함께 적어라. 확실하지 않으면 적지 말고 그대로 둬라. 이미 열린 업무와 같은 내용은 tasks에 다시 만들지 마라.`,
    operator:'오늘 회의를 기록 담당으로서 요약하고 다음 할 일을 정리해라.'};
   return map[step]||'';
 }
@@ -1167,13 +1182,17 @@ async function turn(step,p){
   if(step==='orchestrator:decide')handleDecision(out,p);
   await sleep(600);ac.state='meet';
 }
+// 정체 점검: 같은 단계에서 STALL번 회의해도 '더 조사'면 멈추고 대표에게 물음 (계속을 고르면 3번 더)
+const STALL=5;
+const stalled=(p,d)=>d==='more'&&p.stageRound>=(p.stallLimit||STALL)&&!p.approvals.some(a=>a.type==='stall'&&a.status==='pending');
 function handleDecision(out,p){
-  const d=String(out.decision||'more').toLowerCase(),nxt=STAGES[p.stage+1];
+  const d=String(out.decision||'more').toLowerCase(),nxt=STAGES[p.stage+1],why=String(out.reason||'').trim().slice(0,300);
   if(d==='advance'&&p.stage<6)addApproval({type:'advance',title:`다음 단계로: ${nxt.ko}`,question:`직원들이 "${STAGES[p.stage].ko}" 단계를 마치고 "${nxt.ko}" 단계로 넘어가자고 제안합니다. 승인할까요?`,okLabel:'승인하고 넘어가기'});
   else if(d==='advance'&&p.stage===6)addApproval({type:'advance',title:'확장(Scale) 제안',question:'출시 결과가 좋다고 판단해 확장을 제안합니다. 승인할까요?',okLabel:'확장 승인',scale:true});
   else if(d==='ask_user'&&out.question)addApproval({type:'ask',title:'대표님께 질문',question:out.question});
-  else if(d==='kill')addApproval({type:'kill',title:'프로젝트 종료 제안',question:'근거상 이 방향은 가치가 낮다고 판단해 종료를 제안합니다. 종료할까요?'});
-  else if(['go','hold'].includes(d)&&p.stage===5)addApproval({type:'gohold',title:'사업성 판단: GO / HOLD / KILL',question:`오케스트레이터 제안: ${d.toUpperCase()}. 최종 결정을 내려주세요.`});
+  else if(d==='kill')addApproval({type:'kill',title:'프로젝트 종료 제안',reason:why,question:`사업성이 낮다고 판단해 종료를 제안합니다. 이유: ${why||'(오비서가 이유를 적지 않았어요)'} — 종료하면 '지난 아이디어 창고'로 옮겨지고, 언제든 다시 살릴 수 있어요.`});
+  else if(['go','hold'].includes(d)&&p.stage===5)addApproval({type:'gohold',title:'사업성 판단: GO / HOLD / KILL',reason:why,question:`오케스트레이터 제안: ${d.toUpperCase()}.${why?' 이유: '+why:''} 최종 결정을 내려주세요.`});
+  else if(stalled(p,d))addApproval({type:'stall',title:'정체 점검: 같은 단계에서 결론이 안 나요',question:`"${STAGES[p.stage].ko}" 단계에서 ${p.stageRound}번 회의했는데도 계속 "더 조사"예요. 3번 더 해 볼까요, 보류할까요, 아니면 종료할까요? (보류·종료하면 '지난 아이디어 창고'로 옮겨지고 다시 살릴 수 있어요)`});
   else if(d==='back'&&p.stage===6)addApproval({type:'advance',title:'이전 단계로 돌아가기',question:'출시 결과가 기대에 못 미쳐 "시장 검증" 단계로 돌아가 다시 검증하자고 제안합니다.',okLabel:'검증 단계로 돌아가기',back:true});
 }
 let busy=false,auto=false,stopReq=false,pausing=false,roundsThisRun=0,autoDone={};
@@ -1231,8 +1250,8 @@ async function runScout(){
   sysMsg(`— 신호 탐색: 리아가 새로운 변화를 찾고, 세오가 걸러냅니다${isDemo()?' (데모 샘플)':''} —`);
   gather();await sleep(reduce?100:1500);
   try{
-    const seen=[...liveProjects().map(x=>x.name),...S.scout.seen].slice(-40);
-    const ctx=`[대표 조건] ${S.scout.cons||'(없음)'}\n[관심 분야] ${S.scout.focus||'(정하지 않음 — 여러 분야를 넓게)'}\n[이미 본 주제 — 다시 내지 말 것]\n${seen.map(s=>'- '+s).join('\n')||'(없음)'}\n[오늘 날짜] ${new Date().toLocaleDateString('ko-KR')}`;
+    const seen=[...activeProjects().map(x=>x.name),...S.scout.seen].slice(-40);
+    const ctx=`[대표 조건] ${S.scout.cons||'(없음)'}\n[관심 분야] ${S.scout.focus||'(정하지 않음 — 여러 분야를 넓게)'}\n[이미 본 주제 — 다시 내지 말 것]\n${seen.map(s=>'- '+s).join('\n')||'(없음)'}\n[지난 아이디어 창고 — 이미 검토해서 접은 것. 같은 문제나 같은 이유로 막힐 아이디어는 내지 말 것]\n${liveProjects().filter(archived).slice(-20).map(x=>`- ${x.name} (${x.status==='hold'?'보류':'종료'}: ${x.endReason||'이유 없음'})`).join('\n')||'(없음)'}\n[오늘 날짜] ${new Date().toLocaleDateString('ko-KR')}`;
     // 1) 리아: 변화 찾기
     let out,meta={},r;const ra=actors.researcher;ra.state='think';
     setStatus(canSearch(S.settings.roles.researcher,'researcher')&&hasKey(S.settings.roles.researcher)?'리아(리서처)가 웹에서 새로운 변화를 찾는 중… (2~3분)':'리아(리서처)가 새로운 변화를 생각하는 중…','run');
@@ -1379,20 +1398,36 @@ $('#apprList').addEventListener('click',e=>{
   decideAp(p,a,v,note);
 });
 // 결재 처리 (승인함과 결재 알림판이 같이 씀)
+// 지난 아이디어 창고: 종료·보류한 프로젝트 (지우지 않고 이유와 함께 보관, 다시 살리기 가능)
+const archived=x=>x.status==='killed'||x.status==='hold';
+const activeProjects=()=>liveProjects().filter(x=>!archived(x));
+function archiveProj(p,st,a,note){
+  p.status=st;p.endedAt=Date.now();p.endStage=p.stage;
+  const r=[a&&a.reason,a&&a.type==='stall'?`"${STAGES[p.stage].ko}" 단계에서 ${p.stageRound}번 회의해도 결론이 안 남`:'',(note||'').trim()].filter(Boolean).join(' / ');
+  p.endReason=r||(st==='hold'?'대표가 보류함':'대표가 종료함');
+  if(S.active===p.id){const nx=activeProjects()[0];if(nx)setTimeout(()=>{if(!busy&&S.active===p.id){S.active=nx.id;save();renderAll()}},0)}
+}
+function reviveProj(id){const p=S.projects.find(x=>x.id===id);if(!p||busy)return;
+  p.status='idle';p.stageRound=0;p.stallLimit=0;p.revivedAt=Date.now();S.active=p.id;
+  sysMsg(`대표 결정: 지난 아이디어 창고에서 다시 살립니다 ("${STAGES[p.stage].ko}" 단계부터 이어서)`);save();renderAll();setTab('log')}
 function decideAp(p,a,v,note){
   note=note||'';a.status='done';a.t=Date.now();
   if(note.trim())p.log.push({id:uid(),kind:'msg',agent:'ceo',text:note.trim(),t:Date.now()});
-  if(v==='approve'){a.answer='승인';if(a.back){p.stage=4;sysMsg('대표 승인: "시장 검증" 단계로 돌아갑니다')}else if(a.scale){sysMsg('대표 승인: 확장 단계 운영을 시작합니다')}else{p.stage=Math.min(6,p.stage+1);sysMsg(`대표 승인: "${STAGES[p.stage].ko}" 단계로 넘어갑니다`)}p.stageRound=0;p.status='idle'}
+  if(v==='approve'){a.answer='승인';if(a.back){p.stage=4;p.stallLimit=0;sysMsg('대표 승인: "시장 검증" 단계로 돌아갑니다')}else if(a.scale){sysMsg('대표 승인: 확장 단계 운영을 시작합니다')}else{p.stallLimit=0;p.stage=Math.min(6,p.stage+1);sysMsg(`대표 승인: "${STAGES[p.stage].ko}" 단계로 넘어갑니다`)}p.stageRound=0;p.status='idle'}
   else if(v==='reject'){a.answer='보류 — 더 조사';sysMsg('대표 결정: 아직 넘어가지 않고 더 조사합니다');p.status='idle'}
-  else if(v==='GO'){a.answer='GO';p.stage=6;p.stageRound=0;p.status='idle';sysMsg('대표 결정: GO — 개발·출시 단계로 갑니다')}
-  else if(v==='HOLD'){a.answer='HOLD';p.status='hold';sysMsg('대표 결정: HOLD — 프로젝트를 보류합니다')}
-  else if(v==='KILL'){a.answer='KILL';p.status='killed';sysMsg('대표 결정: KILL — 프로젝트를 종료합니다. 배운 점은 기록에 남깁니다')}
+  else if(v==='GO'){a.answer='GO';p.stage=6;p.stageRound=0;p.stallLimit=0;p.status='idle';sysMsg('대표 결정: GO — 개발·출시 단계로 갑니다')}
+  else if(v==='MORE3'){a.answer='3번 더 해 보기';p.stallLimit=p.stageRound+3;p.status='idle';sysMsg('대표 결정: 이 단계에서 3번 더 회의해 봅니다')}
+  else if(v==='HOLD'){a.answer='HOLD';archiveProj(p,'hold',a,note);sysMsg('대표 결정: 보류 — 지난 아이디어 창고로 옮깁니다 (다시 살릴 수 있어요)')}
+  else if(v==='KILL'){a.answer='KILL';archiveProj(p,'killed',a,note);sysMsg('대표 결정: 종료 — 지난 아이디어 창고로 옮깁니다. 이유는 기록에 남겨 비슷한 아이디어를 다시 고르지 않게 해요')}
   else if(v==='answer'){a.answer='답변함';p.status='idle'}
   else{a.answer='넘어감';p.status='idle'}
   if(!p.approvals.some(blocking)&&p.status==='waiting')p.status='idle';
   save();renderAll();
 }
 $('#ideaQ').addEventListener('input',renderIdeas);
+$('#pastList').addEventListener('click',e=>{const r=e.target.closest('[data-revive]'),k=e.target.closest('[data-peek]');
+  if(r){if(busy)return;if(r.dataset.armed)reviveProj(r.dataset.revive);else{r.dataset.armed=1;r.textContent='정말 살릴까요? 한 번 더';setTimeout(()=>{delete r.dataset.armed;r.textContent='다시 살리기'},4000)}}
+  else if(k){if(busy)return;S.active=k.dataset.peek;auto=false;save();renderAll();setTab('log')}});
 $('#btnIdeaImp').addEventListener('click',()=>{const el=$('#ideaImp');el.hidden=!el.hidden;if(!el.hidden)$('#ideaTxt').focus()});
 $('#btnIdeaAdd').addEventListener('click',()=>{const lines=$('#ideaTxt').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);let n=S.ideas.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0);lines.forEach(l=>{const parts=l.includes('\t')?l.split('\t'):l.split(/\s[-–—:]\s/);const title=(parts[0]||'').replace(/^\d+[.)]\s*/,'').trim();if(title)S.ideas.push({id:'I'+(++n),title:title.slice(0,120),desc:(parts.slice(1).join(' - ')||'').trim().slice(0,300)})});$('#ideaTxt').value='';$('#ideaImp').hidden=true;save();renderIdeas()});
 $('#btnIdeaClr').addEventListener('click',()=>{if(b2('btnIdeaClr','정말 전체 삭제? 다시 누르기')){S.ideas=[];save();renderIdeas()}});
