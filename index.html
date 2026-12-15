@@ -537,7 +537,7 @@ function renderSteps(){
   $('#steps').innerHTML=STAGES.map((s,i)=>`<li class="step ${i<p.stage?'done':''} ${i===p.stage?'now':''}" ${i===p.stage?'aria-current="step"':''}>${svgPx(STAGE_IC[i],STAGE_PAL[i])}<b>${i+1}. ${esc(s.ko)}</b><span>${esc(s.k)}</span></li>`).join('');
   const st=STAGES[p.stage];
   $('#goal').innerHTML=`<strong>${p.status==='killed'?'종료된 프로젝트':p.status==='hold'?'보류 중':'지금 단계'}: ${esc(st.ko)}</strong> · ${esc(st.goal)}`;
-  $('#projSel').innerHTML=liveProjects().map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)}${x.status==='killed'?' (종료)':''}</option>`).join('');
+  $('#projSel').innerHTML=liveProjects().map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)} · ${(x.stage||0)+1}단계 · 회의 ${x.round||0}번 · 근거 ${(x.evidence||[]).length}개${x.status==='killed'?' (종료)':x.status==='hold'?' (보류)':''}</option>`).join('');
 }
 function claimHTML(cl){
   return `<li style="--c:${cl.level==='INFERRED'?'var(--e-inf)':LV[cl.level].c}"><span class="chip" style="color:${LV[cl.level].c}">${cl.level}</span>${esc(cl.text)}${cl.ref&&cl.ref.length?` <b>(${esc(cl.ref.join(', '))})</b>`:''}</li>`;
