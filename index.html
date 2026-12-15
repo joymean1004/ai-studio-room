@@ -638,8 +638,10 @@ function renderUsage(){
 function setStatus(txt,kind){$('#stTxt').textContent=txt;$('#stDot').className='dot '+(kind||'')}
 function renderAll(){renderSteps();renderLog();renderBoard();renderEvidence();renderAppr();renderIdeas();renderUsage();renderFilter();
   const p=proj();if(!busy){if(p.status==='waiting')setStatus('대표님 결재 대기 중 (승인함 확인)','wait');else if(p.status==='killed')setStatus('종료된 프로젝트입니다');else if(p.status==='hold')setStatus('보류 중인 프로젝트입니다');else setStatus(auto?'자동 진행 중':'대기 중')}
-  $('#btnAuto').innerHTML=auto?'<span class="ic" data-i="pause"></span><span class="lbl">일시정지</span>':'<span class="ic" data-i="play"></span><span class="lbl">자동 진행</span>';
-  $('#btnAuto').setAttribute('aria-label',auto?'일시정지':'자동 진행');icons($('#btnAuto'));
+  const stopping=pausing&&busy&&!stopReq,bl=auto?'일시정지':stopping?'바로 멈추기':'자동 진행';
+  $('#btnAuto').innerHTML=`<span class="ic" data-i="${auto||stopping?'pause':'play'}"></span><span class="lbl">${bl}</span>`;
+  $('#btnAuto').title=auto?'지금 회의를 끝까지 마치고 멈춰요 (결론·업무 정리까지)':stopping?'이번 회의가 끝나면 멈춰요. 지금 발언만 마치고 바로 멈추려면 누르세요':'';
+  $('#btnAuto').setAttribute('aria-label',bl);icons($('#btnAuto'));
   $('#btnStep').disabled=busy;$('#btnScout').disabled=busy;
 }
 
@@ -1040,7 +1042,7 @@ function handleDecision(out,p){
   else if(['go','hold'].includes(d)&&p.stage===5)addApproval({type:'gohold',title:'사업성 판단: GO / HOLD / KILL',question:`오케스트레이터 제안: ${d.toUpperCase()}. 최종 결정을 내려주세요.`});
   else if(d==='back'&&p.stage===6)addApproval({type:'advance',title:'이전 단계로 돌아가기',question:'출시 결과가 기대에 못 미쳐 "시장 검증" 단계로 돌아가 다시 검증하자고 제안합니다.',okLabel:'검증 단계로 돌아가기',back:true});
 }
-let busy=false,auto=false,stopReq=false,roundsThisRun=0,autoDone={};
+let busy=false,auto=false,stopReq=false,pausing=false,roundsThisRun=0,autoDone={};
 // 자동 진행: 진행할 수 있는 프로젝트를 번갈아 회의 (결재 대기·보류·종료는 건너뜀, 프로젝트마다 최대 회의 수까지)
 const canRun=x=>!x.deleted&&!['killed','hold','waiting'].includes(x.status);
 function nextAutoProject(afterId){
@@ -1074,7 +1076,9 @@ async function runRound(){
     for(const st of steps(p)){if(stopReq)break;await turn(st,p);if(p.status==='waiting')break;await sleep(isDemo()?700:Math.max(1,S.settings.delay)*1000)}
     if(p.status==='running')p.status='idle';
   }catch(e){sysMsg('회의 중단: '+errKo(e)+'. 설정에서 API 키와 모델을 확인해 주세요.',true);p.status='idle';auto=false;setStatus('오류로 멈춤','err')}
-  disperse();busy=false;save();renderAll();
+  disperse();busy=false;
+  if(pausing){pausing=false;sysMsg(stopReq?'일시정지 — 회의 중간에 바로 멈췄어요 (이번 회의의 결론·업무 정리는 빠짐)':'일시정지 — 이번 회의를 끝까지 마치고 멈췄어요')}
+  save();renderAll();
   if(auto)autoNext(p);
 }
 
@@ -1164,7 +1168,11 @@ function demoReply(step,p){
 
 /* ============ 이벤트 ============ */
 $('#btnStep').addEventListener('click',()=>{roundsThisRun=0;runRound()});
-$('#btnAuto').addEventListener('click',()=>{if(auto){auto=false;stopReq=true;setStatus('이번 발언이 끝나면 멈춥니다');renderAll()}else startAuto()});
+$('#btnAuto').addEventListener('click',()=>{
+  // 1번 누름: 지금 회의는 끝까지 마치고 멈춤 / 회의 중에 한 번 더: 지금 발언만 마치고 바로 멈춤
+  if(auto){auto=false;if(busy){pausing=true;setStatus('이번 회의를 끝까지 마치고 멈춥니다','wait')}renderAll()}
+  else if(pausing&&busy){stopReq=true;setStatus('지금 발언이 끝나면 바로 멈춥니다','wait');renderAll()}
+  else{pausing=false;startAuto()}});
 function applyTheme(){const t=S.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;$('#btnTheme').innerHTML=`<span class="ic" data-i="${t==='dark'?'sun':'moon'}"></span>`;$('#btnTheme').setAttribute('aria-label',t==='dark'?'라이트 모드로':'다크 모드로');icons($('#btnTheme'))}
 $('#btnTheme').addEventListener('click',()=>{S.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';save();applyTheme()});
 $('#btnDelProj').addEventListener('click',()=>{
