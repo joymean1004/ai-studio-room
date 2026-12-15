@@ -346,7 +346,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
       <h3>4. 진행 방식</h3>
       <div class="grid2">
         <div class="field"><label for="optDelay">AI 호출 간격 (초)</label><input class="inp" type="number" id="optDelay" min="1" max="60"><p class="help">무료 한도 보호용. 3~6초 권장</p></div>
-        <div class="field"><label for="optMax">자동 진행 시 최대 회의 수</label><input class="inp" type="number" id="optMax" min="1" max="30"><p class="help">이만큼 회의하면 자동으로 멈춥니다</p></div>
+        <div class="field"><label for="optMax">자동 진행 시 최대 회의 수</label><input class="inp" type="number" id="optMax" min="1" max="30"><p class="help">자동 진행은 진행 중인 프로젝트를 번갈아 회의하고, 프로젝트마다 이만큼 회의하면 멈춥니다</p></div>
       </div>
       <label class="chk"><input type="checkbox" id="optOp"> 회의 끝마다 오퍼레이터가 회의록 정리 (호출 1회 추가)</label>
       <label class="chk"><input type="checkbox" id="optProxy"> 프록시 모드 사용 (server.js로 실행했을 때만)</label>
@@ -959,7 +959,27 @@ function handleDecision(out,p){
   else if(['go','hold'].includes(d)&&p.stage===5)addApproval({type:'gohold',title:'사업성 판단: GO / HOLD / KILL',question:`오케스트레이터 제안: ${d.toUpperCase()}. 최종 결정을 내려주세요.`});
   else if(d==='back'&&p.stage===6)addApproval({type:'advance',title:'이전 단계로 돌아가기',question:'출시 결과가 기대에 못 미쳐 "시장 검증" 단계로 돌아가 다시 검증하자고 제안합니다.',okLabel:'검증 단계로 돌아가기',back:true});
 }
-let busy=false,auto=false,stopReq=false,roundsThisRun=0;
+let busy=false,auto=false,stopReq=false,roundsThisRun=0,autoDone={};
+// 자동 진행: 진행할 수 있는 프로젝트를 번갈아 회의 (결재 대기·보류·종료는 건너뜀, 프로젝트마다 최대 회의 수까지)
+const canRun=x=>!['killed','hold','waiting'].includes(x.status);
+function nextAutoProject(afterId){
+  const L=S.projects,i=Math.max(0,L.findIndex(x=>x.id===afterId));
+  for(let k=1;k<=L.length;k++){const x=L[(i+k)%L.length];if(canRun(x)&&(autoDone[x.id]||0)<S.settings.maxRounds)return x}
+  return null}
+function startAuto(){
+  autoDone={};const cur=proj();const first=canRun(cur)?cur:nextAutoProject(cur.id);
+  if(!first){auto=false;setStatus('자동 진행할 수 있는 프로젝트가 없어요 (결재 대기·보류·종료뿐)','wait');renderAll();return}
+  if(first.id!==S.active){S.active=first.id;save()}
+  auto=true;roundsThisRun=0;renderAll();runRound()}
+function autoNext(p){
+  autoDone[p.id]=(autoDone[p.id]||0)+1;
+  if(p.status==='waiting')sysMsg('이 프로젝트는 대표님 결재를 기다려요 — 다른 프로젝트로 넘어갑니다');
+  const n=nextAutoProject(p.id);
+  if(!n){auto=false;const w=S.projects.some(x=>x.status==='waiting');
+    sysMsg(`자동 진행 끝 — 프로젝트마다 최대 ${S.settings.maxRounds}회까지 했어요${w?'. 승인함에 결재할 일이 있어요':''}`);
+    if(w){setTab('appr');setStatus('승인함에 결재할 일이 있습니다','wait')}renderAll();return}
+  if(n.id!==S.active){S.active=n.id;save();renderAll();sysMsg('— 자동 진행: 이 프로젝트 차례예요 —')}
+  setTimeout(()=>{if(auto)runRound()},2500)}
 async function runRound(){
   const p=proj();
   if(busy)return;
@@ -974,7 +994,7 @@ async function runRound(){
     if(p.status==='running')p.status='idle';
   }catch(e){sysMsg('회의 중단: '+errKo(e)+'. 설정에서 API 키와 모델을 확인해 주세요.',true);p.status='idle';auto=false;setStatus('오류로 멈춤','err')}
   disperse();busy=false;save();renderAll();
-  if(auto){if(p.status==='waiting'){auto=false;renderAll();return}if(roundsThisRun>=S.settings.maxRounds){auto=false;sysMsg(`자동 진행 ${S.settings.maxRounds}회 완료 — 멈춥니다`);renderAll();return}setTimeout(()=>{if(auto)runRound()},2500)}
+  if(auto)autoNext(p);
 }
 
 /* ============ 신호 탐색: 직원들이 새 아이디어(변화)를 직접 찾음 ============ */
@@ -1063,7 +1083,7 @@ function demoReply(step,p){
 
 /* ============ 이벤트 ============ */
 $('#btnStep').addEventListener('click',()=>{roundsThisRun=0;runRound()});
-$('#btnAuto').addEventListener('click',()=>{if(auto){auto=false;stopReq=true;setStatus('이번 발언이 끝나면 멈춥니다');renderAll()}else{auto=true;roundsThisRun=0;renderAll();runRound()}});
+$('#btnAuto').addEventListener('click',()=>{if(auto){auto=false;stopReq=true;setStatus('이번 발언이 끝나면 멈춥니다');renderAll()}else startAuto()});
 function applyTheme(){const t=S.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;$('#btnTheme').innerHTML=`<span class="ic" data-i="${t==='dark'?'sun':'moon'}"></span>`;$('#btnTheme').setAttribute('aria-label',t==='dark'?'라이트 모드로':'다크 모드로');icons($('#btnTheme'))}
 $('#btnTheme').addEventListener('click',()=>{S.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';save();applyTheme()});
 $('#projSel').addEventListener('change',e=>{if(busy)return renderSteps();S.active=e.target.value;auto=false;save();renderAll()});
