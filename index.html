@@ -709,7 +709,7 @@ async function callLLM(pid,sys,user,opt={}){
     return {text,model:j.model||model};
   }catch(e){
     if(e.name==='AbortError')throw httpErr(0,'응답 시간 초과');
-    if(e instanceof TypeError)throw httpErr(-1,'네트워크 또는 브라우저 보안(CORS) 차단 — 인터넷 연결을 확인하거나 start 파일(프록시 모드)로 실행해 보세요');
+    if(e instanceof TypeError||(e&&e.name==='TypeError'))throw httpErr(-1,'네트워크 또는 브라우저 보안(CORS) 차단 — 인터넷 연결을 확인하거나 start 파일(프록시 모드)로 실행해 보세요'+(e.cause&&e.cause.code?` (${e.cause.code})`:''));
     throw e;
   }finally{clearTimeout(to)}
 }
@@ -727,7 +727,7 @@ async function callSmart(pid,sys,user,opt={}){
       return r;
     }catch(e){
       err=e;
-      if((e.status===0||e.status===-1)&&S.settings.useProxy){S.settings.useProxy=false;save();const f=document.getElementById('optProxy');if(f)f.checked=false;i--;continue}
+      if(e.status===-1&&S.settings.useProxy&&!CLOUD){S.settings.useProxy=false;save();const f=document.getElementById('optProxy');if(f)f.checked=false;i--;continue}
       if(!isBusyErr(e)&&e.status!==404)throw e;
       if(i===models.length-1&&!opt._listed){
         // 준비된 모델이 모두 실패하면, 이 키로 쓸 수 있는 최신 글쓰기 모델을 직접 찾아서 이어서 시도
