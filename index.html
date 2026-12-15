@@ -598,20 +598,23 @@ function renderIdeas(){
   $('#ideaCnt').textContent=S.ideas.length+'개';
   $('#ideaList').innerHTML=list.length?list.slice(0,300).map(i=>`<div class="idea"><b>${esc(i.id)}</b>${esc(i.title)}${i.desc?` <span class="help" style="display:inline">— ${esc(i.desc)}</span>`:''}</div>`).join(''):`<div class="empty">${S.ideas.length?'검색 결과가 없습니다':'아직 아이디어가 없습니다. 기존 110개 아이디어를 붙여넣어 가져오세요.'}</div>`;
 }
-const LIGHT={ok:['ok','정상'],idle:['idle','대기'],limit:['wait','한도 걸림'],cap:['wait','오늘 정한 횟수 다 씀'],busy:['wait','느리거나 붐빔'],key:['err','키 문제 — 설정 확인']};
+const LIGHT={ok:['ok','정상'],idle:['idle','아직 안 부름'],limit:['wait','한도 걸림'],cap:['wait','오늘 정한 횟수 다 씀'],busy:['wait','느리거나 붐빔'],key:['err','키 문제 — 설정 확인'],off:['err','연결 안 됨'],nokey:['err','키 없음']};
 function lightNote(pid,st){
   if(st.s==='limit')return pid==='gemini'?'1분 한도면 곧 풀리고, 하루 한도면 매일 오후 4~5시쯤 다시 채워져요':'잠시 뒤나 내일 다시 쓸 수 있어요';
   if(st.s==='cap')return '구독 아끼려고 정해 둔 하루 횟수예요. 설정에서 바꿀 수 있어요';
   if(st.s==='busy')return '다음 호출 때 다시 시도해요';
   if(st.s==='key')return '설정에서 키를 다시 넣고 연결 테스트를 눌러 주세요';
+  if(st.s==='off')return '내 구독 AI는 이 PC에서 start 파일로 연 작업실(localhost:8787)에서만 써요. 지금은 다른 AI가 대신해요';
+  if(st.s==='nokey')return '설정에서 키를 넣어 주세요. 지금은 다른 AI가 대신해요';
   return ''}
 function renderLights(){
   const box=$('#aiLights');if(!box)return;
   if(isDemo()){box.innerHTML='';return}
   const st=S.usage.st||{};
-  const used=Object.keys(PROVIDERS).filter(k=>hasKey(k)||st[k]||S.usage.n[k]);
+  const roleOf=new Set(Object.values(S.settings.roles));
+  const used=Object.keys(PROVIDERS).filter(k=>hasKey(k)||roleOf.has(k)||st[k]||S.usage.n[k]);
   box.innerHTML=used.map(k=>{
-    const x=st[k]||{s:'idle'},[cls,label]=LIGHT[x.s]||LIGHT.idle;
+    const x=!hasKey(k)&&roleOf.has(k)?{s:isLocal(k)?'off':'nokey'}:(st[k]||{s:'idle'}),[cls,label]=LIGHT[x.s]||LIGHT.idle;
     const who=AGENTS.filter(a=>S.settings.roles[a.id]===k).map(a=>a.nick).join('·');
     const name=PROVIDERS[k].name.replace('Google ','');
     const tm=x.t?new Date(x.t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}):'';
