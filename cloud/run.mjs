@@ -121,7 +121,11 @@ for (const id of ids) {
     if (Date.now() - started > 40 * 60e3) { log('시간이 오래 걸려 이번 실행은 여기서 멈춤'); break; }
     if (run(`proj().status==='waiting'||proj().status==='killed'||proj().status==='hold'`)) break;
     log(run('proj().name'), '회의', i + 1);
+    ctx.__t0 = Date.now();
     run('roundsThisRun=0;runRound()'); await wait(300); await until('busy', 15 * 60e3);
+    // 회의가 어떻게 끝났는지만 남김 (회의 내용은 공개 로그에 남기지 않음: 발언 수와 오류 종류만)
+    const r = JSON.parse(run(`JSON.stringify((()=>{const L=proj().log.filter(l=>l.t>=__t0);return {said:L.filter(l=>l.kind==='msg').length,errs:L.filter(l=>l.err).map(l=>l.text.replace(/^회의 중단: /,'').slice(0,90)),wait:proj().status==='waiting'}})())`));
+    log(`  → 발언 ${r.said}번${r.wait ? ' · 대표 결재 대기로 멈춤' : ''}${r.errs.length ? ' · 오류: ' + r.errs.join(' / ') : ''}`);
   }
 }
 // 근거 후보 교차검증이 남아 있으면 끝날 때까지 기다림 (최대 10분)
