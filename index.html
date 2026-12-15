@@ -535,7 +535,7 @@ const PROVIDERS={
  cerebras:{name:'Cerebras (선택)',type:'openai',base:'https://api.cerebras.ai/v1',models:['gpt-oss-120b'],def:'gpt-oss-120b',key:'https://cloud.cerebras.ai',note:'체험 크레딧 방식으로 바뀌는 중이라 기간·카드 조건을 가입 화면에서 확인하세요. 없어도 됩니다.'}};
 // 내 PC에 로그인된 구독 AI (start 파일로 실행했을 때만). API 키 없이 구독 한도 안에서 동작
 PROVIDERS.claude={name:'Claude (내 구독)',type:'local',search:true,models:['sonnet','opus','haiku'],def:'sonnet',key:'https://claude.ai',note:'API 키가 필요 없어요. 이 PC에 로그인된 Claude Pro 구독으로 동작하고, 웹 검색을 할 수 있어요. start-windows.bat으로 실행했을 때만 쓸 수 있어요. 구독 사용량 한도를 나눠 쓰니 하루 최대 호출 수를 정해 두세요.'};
-PROVIDERS.codex={name:'GPT (내 ChatGPT 구독)',type:'local',models:[''],def:'',key:'https://chatgpt.com',note:'API 키가 필요 없어요. 이 PC의 Codex에 로그인된 ChatGPT 구독으로 동작해요. 모델 칸을 비워 두면 Codex 기본 모델을 써요. start-windows.bat으로 실행했을 때만 쓸 수 있어요.'};
+PROVIDERS.codex={name:'GPT (내 ChatGPT 구독)',type:'local',models:['gpt-6.2-sol','gpt-6.3-astra',''],def:'gpt-6.2-sol',key:'https://chatgpt.com',note:'API 키가 필요 없어요. 이 PC의 Codex에 로그인된 ChatGPT 구독으로 동작해요. 기본은 빠르고 구독을 덜 쓰는 GPT-6.2-Sol이에요. 더 깊게 따지게 하려면 gpt-6.3-astra로 바꾸고, 비워 두면 Codex 기본 모델을 써요. start-windows.bat으로 실행했을 때만 쓸 수 있어요.'};
 const isLocal=pid=>PROVIDERS[pid]&&PROVIDERS[pid].type==='local';
 // 무료 API끼리만 서로 대신함. 구독 AI는 배정된 직원만 써서 구독 한도를 아낌
 const FALLBACK=['gemini','groq','openrouter','mistral','cerebras'];
@@ -567,7 +567,9 @@ if(!S||!S.projects||!S.projects.length)S=defaults();
   // v4: OpenRouter 기본 모델을 메타 Muse 무료 버전으로
   if(S.settings._modelVer<4){const o=S.settings.providers.openrouter;if(!o.model||o.model==='openrouter/free')o.model=PROVIDERS.openrouter.def;S.settings._modelVer=4}
   // v5: 노아=메타 Muse(OpenRouter), 하나=Gemini (예전 기본 배정 그대로일 때만)
-  if(S.settings._modelVer<5){const r=S.settings.roles;if(r.builder==='openrouter')r.builder='gemini';if(r.operator==='groq')r.operator='openrouter';S.settings._modelVer=5}}
+  if(S.settings._modelVer<5){const r=S.settings.roles;if(r.builder==='openrouter')r.builder='gemini';if(r.operator==='groq')r.operator='openrouter';S.settings._modelVer=5}
+  // v6: 세오(GPT) 기본 모델을 Astra → Sol (빠르고 구독을 덜 씀). 대표가 직접 고른 다른 모델은 그대로
+  if(S.settings._modelVer<6){const c=S.settings.providers.codex;if(c&&(!c.model||c.model==='gpt-6.3-astra'))c.model='gpt-6.2-sol';S.settings._modelVer=6}}
 function save(push){try{if(push!==false){S.upd=Date.now();const a=S.projects.find(p=>p.id===S.active);if(a)a.upd=S.upd}localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(push!==false)try{syQueue()}catch(e){}}
 const liveProjects=()=>S.projects.filter(p=>!p.deleted);
 const proj=()=>{const L=liveProjects();return L.find(p=>p.id===S.active)||L[0]||S.projects[0]};
