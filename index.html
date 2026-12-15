@@ -92,6 +92,61 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .scene{position:relative;aspect-ratio:16/9;border:3px solid var(--wood-d);border-radius:3px;overflow:hidden;background:#000}
 .scene canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
 #ov{position:absolute;inset:0;pointer-events:none}
+.bb-badge{position:absolute;left:55%;top:2%;z-index:3;padding:1px 6px;border:2px solid #2A1A08;border-radius:3px;background:#E5533D;color:#fff;font-family:"Galmuri9",monospace;font-size:clamp(10px,1.6vw,13px);line-height:1.4;box-shadow:2px 2px 0 rgba(0,0,0,.45);pointer-events:none}
+/* 결재 알림판: 모든 프로젝트의 결재를 한곳에 */
+.inbox{padding:12px 14px;border-color:var(--wood-d)}
+.inbox-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.inbox-h h2{margin:0 auto 0 0;font-family:"Galmuri11",monospace;font-size:16px;display:flex;align-items:center;gap:8px}
+.inbox-h .num{display:inline-block;min-width:24px;padding:0 6px;border-radius:3px;background:#F2C14E;color:#2A1A08;text-align:center;line-height:22px}
+.irows{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.irow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:8px 10px;background:var(--paper2);border:2px solid var(--line);border-left:6px solid var(--c);border-radius:3px}
+.irow .kind{color:var(--c);font-weight:400}
+.irow .txt{font-size:14px;line-height:1.4}
+.irow .txt b{font-family:"Galmuri11",monospace;font-size:13px;font-weight:400;color:var(--ink);margin-right:4px}
+.irow .txt q{color:var(--ink)}
+.irow .txt span{color:var(--ink2)}
+.irow .acts{display:flex;gap:6px}
+.k-stage{--c:#F2C14E}.k-ask{--c:var(--e-obs)}.k-cand{--c:var(--e-paid)}.k-evi{--c:var(--e-beh)}.k-kill{--c:var(--danger)}
+:root:not([data-theme=dark]) .k-stage{--c:#A0700F}
+.inbox-foot{margin:8px 0 0;font-size:12px;color:var(--ink2);font-family:"Galmuri9",monospace}
+@media (max-width:600px){
+  .irow{grid-template-columns:minmax(0,1fr) auto;padding:8px}
+  .irow .kind{grid-column:1/-1;justify-self:start}
+  .irow .txt{grid-column:1/2}
+}
+@media (max-width:420px){.irow{grid-template-columns:minmax(0,1fr)}.irow .acts{justify-content:flex-end}}
+
+/* 파이프라인 한 줄 띠 */
+.pstrip{padding:10px 12px}
+.pline{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.pline select{min-height:40px;width:auto;max-width:240px;font-size:15px;font-family:"Galmuri11",monospace}
+.prog{display:flex;align-items:center;gap:8px;margin-right:auto;font-family:"Galmuri11",monospace;font-size:14px;white-space:nowrap}
+.pd{display:flex;gap:3px}
+.pd i{width:12px;height:12px;border:2px solid var(--line);border-radius:2px;background:transparent}
+.pd i.done{background:var(--accent);border-color:var(--accent)}
+.pd i.now{background:var(--accent);border-color:var(--ink);box-shadow:0 0 0 2px var(--accent)}
+.prog .stg{color:var(--ink)}
+.prog .stg small{color:var(--ink2);font-size:12px;margin-right:4px}
+.pmore{margin-top:6px}
+.pmore>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 6px;cursor:pointer;font-family:"Galmuri9",monospace;font-size:12px;color:var(--ink2);border-radius:3px}
+.pmore>summary::-webkit-details-marker{display:none}
+.pmore>summary:hover{color:var(--ink);background:var(--paper2)}
+.pmore[open]>summary .arr{transform:rotate(180deg)}
+.pmore .arr{display:inline-block}
+.slist{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.slist li{padding:5px 4px;border:2px dashed var(--line);border-radius:3px;text-align:center;font-family:"Galmuri9",monospace;font-size:11px;line-height:1.3;color:var(--ink2)}
+.slist li.done{border-style:solid;border-color:var(--accent);color:var(--ink)}
+.slist li.now{border:2px solid var(--accent);background:var(--paper2);color:var(--ink);font-weight:700}
+.pgoal{margin:8px 0 0;font-size:13px;color:var(--ink2);line-height:1.5}
+.pgoal strong{color:var(--ink)}
+@media (max-width:700px){.slist{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:600px){
+  .pline select{flex:1 1 100%;max-width:none}
+  .prog{flex:1 1 100%;margin-right:0}
+  .pline .btn{flex:1 1 auto}
+}
+
+
 .tag{position:absolute;transform:translate(-50%,0);pointer-events:auto;font-family:"Galmuri9",monospace;font-size:clamp(9px,1.05vw,12px);line-height:1.2;padding:2px 5px;border-radius:3px;background:rgba(30,18,8,.82);color:#FCEFCF;border:2px solid var(--c);cursor:pointer;white-space:nowrap;min-height:0}
 .tag:hover{background:rgba(30,18,8,.95)}
 .bub{position:absolute;transform:translate(-50%,-100%);max-width:min(46%,260px);font-family:"Galmuri11",monospace;font-size:clamp(10px,1.1vw,13px);line-height:1.35;padding:6px 8px;background:#FFFDF5;color:#2A1A08;border:2px solid #2A1A08;border-radius:4px;box-shadow:3px 3px 0 rgba(0,0,0,.25);opacity:0;transition:opacity .2s;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
@@ -115,12 +170,17 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 <main class="wrap">
 <div class="left">
   <section class="frame scene-box" aria-label="AI 작업실 화면">
-    <div class="scene" id="scene"><canvas id="cv" width="320" height="180" aria-hidden="true"></canvas><div id="ov"></div></div>
+    <div class="scene" id="scene"><canvas id="cv" width="320" height="180" aria-hidden="true"></canvas><div id="ov"></div><span class="bb-badge" id="bbBadge" hidden></span></div>
     <div class="scene-foot">
       <div class="status" role="status" aria-live="polite"><span class="dot" id="stDot"></span><span id="stTxt">대기 중</span></div>
       <span class="usage" id="usage"></span>
       <div class="lights" id="aiLights" aria-label="AI 신호등"></div>
     </div>
+  </section>
+  <section class="frame inbox" id="inbox" aria-labelledby="inboxTitle" hidden>
+    <div class="inbox-h"><h2 id="inboxTitle">🔔 대표님 결재 대기 <span class="num" id="inboxNum">0</span> 건</h2><button class="btn sm" id="inboxAll">승인함 전체 보기 →</button></div>
+    <ul class="irows" id="irows"></ul>
+    <p class="inbox-foot">모든 프로젝트의 결재를 모아 보여요. 결재할 게 없으면 이 알림판은 숨겨져요.</p>
   </section>
 
 <style>
@@ -138,17 +198,20 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .goal strong{color:var(--ink)}
 @media (max-width:700px){.steps{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.step{flex:0 0 78px;scroll-snap-align:start}}
 </style>
-  <section class="frame" aria-labelledby="pipeTitle">
-    <div class="pipe-h">
-      <h2 id="pipeTitle">사업 발굴 파이프라인</h2>
+  <section class="frame pstrip" aria-labelledby="pipeTitle">
+    <h2 id="pipeTitle" class="sr">사업 발굴 파이프라인</h2>
+    <div class="pline">
       <label class="sr" for="projSel">프로젝트 선택</label>
       <select class="inp" id="projSel"></select>
+      <div class="prog" id="prog"></div>
       <button class="btn sm" id="btnDelProj" title="지금 고른 프로젝트를 목록에서 지워요 (중복·필요 없는 프로젝트 정리용)">삭제</button>
       <button class="btn sm go" id="btnScout" title="리아가 웹에서 새로운 변화를 찾고, 세오가 걸러서 새 프로젝트 후보를 승인함에 올려요"><span class="ic" data-i="search"></span>새 아이디어 찾기</button>
       <button class="btn sm" id="btnNew"><span class="ic" data-i="plus"></span>새 프로젝트</button>
     </div>
-    <ol class="steps" id="steps"></ol>
-    <p class="goal" id="goal"></p>
+    <details class="pmore" id="pmore"><summary>단계 설명 <span class="arr">▾</span></summary>
+      <ol class="steps" id="steps" style="margin-top:6px"></ol>
+      <p class="goal" id="goal"></p>
+    </details>
   </section>
 
 <style>
@@ -549,6 +612,8 @@ function renderSteps(){
   const p=proj();
   $('#steps').innerHTML=STAGES.map((s,i)=>`<li class="step ${i<p.stage?'done':''} ${i===p.stage?'now':''}" ${i===p.stage?'aria-current="step"':''}>${svgPx(STAGE_IC[i],STAGE_PAL[i])}<b>${i+1}. ${esc(s.ko)}</b><span>${esc(s.k)}</span></li>`).join('');
   const st=STAGES[p.stage];
+  $('#prog').innerHTML=`<span class="pd" aria-hidden="true">${STAGES.map((x,i)=>`<i class="${i<p.stage?'done':i===p.stage?'now':''}"></i>`).join('')}</span><span class="stg"><small>${p.stage+1}/7</small>${esc(st.ko)}${p.status==='killed'?' (종료)':p.status==='hold'?' (보류)':''}</span>`;
+  $('#prog').setAttribute('aria-label',`진행 단계 ${p.stage+1}/7 ${st.ko}`);
   $('#goal').innerHTML=`<strong>${p.status==='killed'?'종료된 프로젝트':p.status==='hold'?'보류 중':'지금 단계'}: ${esc(st.ko)}</strong> · ${esc(st.goal)}`;
   $('#projSel').innerHTML=liveProjects().map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)} · ${(x.stage||0)+1}단계 · 회의 ${x.round||0}번 · 근거 ${(x.evidence||[]).length}개${x.status==='killed'?' (종료)':x.status==='hold'?' (보류)':''}</option>`).join('');
 }
@@ -612,6 +677,27 @@ function renderAppr(){
     else btns=`<button class="btn go" data-ap="${a.id}" data-v="answer">답변 보내기</button><button class="btn" data-ap="${a.id}" data-v="skip">넘어가기</button>`;
     return `<div class="ap"><h4>${esc(a.title)}</h4><p>${esc(a.question)}</p>${a.type!=='ask'?gateHTML(p):''}${a.type==='ask'||a.type==='advance'||a.type==='gohold'?`<label class="sr" for="ans-${a.id}">메모</label><textarea class="inp" id="ans-${a.id}" placeholder="${a.type==='ask'?'답변을 적어주세요':'(선택) 이유나 지시를 남기면 직원들이 참고합니다'}"></textarea>`:''}<div class="row">${btns}</div></div>`}).join(''):(scHTML?'':'<div class="empty">결재할 일이 없습니다. 단계를 넘어가거나 중요한 결정이 필요할 때 여기에 올라옵니다.</div>'));
 }
+// 결재 알림판: 모든 프로젝트의 결재를 한곳에 모음
+function inboxItems(){
+  const items=[];
+  for(const p of liveProjects()){
+    for(const a of p.approvals.filter(blocking)){
+      const k=a.type==='advance'?['k-stage','단계 이동']:a.type==='ask'?['k-ask','질문']:a.type==='kill'?['k-kill','종료 제안']:a.type==='gohold'?['k-kill','사업성 판단']:['k-stage','결재'];
+      items.push({p,a,k,text:a.type==='ask'?`대표님께 질문: “${a.question}”`:a.title,quick:a.type==='advance'?'approve':null,label:a.type==='ask'?'답하기':'보기'})}
+    const ev=p.approvals.filter(a=>a.type==='evidence'&&a.status==='pending'&&!(a.auto&&a.auto.state==='checking'));
+    if(ev.length)items.push({p,k:['k-evi','근거'],text:`근거 후보 ${ev.length}개 — 사람이 확인 필요`,label:'보기'});
+  }
+  const sc=S.scout.inbox.filter(x=>x.status==='pending');
+  if(sc.length)items.push({p:null,k:['k-cand','새 후보'],text:`새 프로젝트 후보 ${sc.length}개 (리아가 찾음)`,label:'보기'});
+  return items}
+let inboxCache=[];
+function renderInbox(){
+  const box=$('#inbox');if(!box)return;const items=inboxItems();inboxCache=items;
+  const n=items.reduce((m,x)=>m+(x.a?1:+(x.text.match(/(\d+)개/)||[0,1])[1]),0);
+  box.hidden=!items.length;$('#inboxNum').textContent=n;
+  const bb=$('#bbBadge');bb.hidden=!n;bb.textContent='결재 '+n;
+  $('#irows').innerHTML=items.map((x,i)=>`<li class="irow ${x.k[0]}"><span class="chip kind">${x.k[1]}</span><span class="txt">${x.p?`<b>${esc(x.p.name)}</b> — `:''}${esc(x.text)}</span><span class="acts">${x.quick&&!busy?`<button class="btn sm go" data-iq="${i}">승인</button>`:''}<button class="btn sm ${x.a&&x.a.type==='ask'?'go':''}" data-iv="${i}">${x.label}</button></span></li>`).join('');
+}
 function renderIdeas(){
   const q=($('#ideaQ').value||'').trim().toLowerCase();
   const list=S.ideas.filter(i=>!q||(i.title+' '+i.desc).toLowerCase().includes(q));
@@ -649,7 +735,7 @@ function renderUsage(){
   renderLights();
 }
 function setStatus(txt,kind){$('#stTxt').textContent=txt;$('#stDot').className='dot '+(kind||'')}
-function renderAll(){renderSteps();renderLog();renderBoard();renderEvidence();renderAppr();renderIdeas();renderUsage();renderFilter();
+function renderAll(){renderSteps();renderInbox();renderLog();renderBoard();renderEvidence();renderAppr();renderIdeas();renderUsage();renderFilter();
   const p=proj();if(!busy){if(p.status==='waiting')setStatus('대표님 결재 대기 중 (승인함 확인)','wait');else if(p.status==='killed')setStatus('종료된 프로젝트입니다');else if(p.status==='hold')setStatus('보류 중인 프로젝트입니다');else setStatus(auto?'자동 진행 중':'대기 중')}
   const stopping=pausing&&busy&&!stopReq,bl=auto?'일시정지':stopping?'바로 멈추기':'자동 진행';
   $('#btnAuto').innerHTML=`<span class="ic" data-i="${auto||stopping?'pause':'play'}"></span><span class="lbl">${bl}</span>`;
@@ -1202,6 +1288,16 @@ $('#projSel').addEventListener('change',e=>{if(busy)return renderSteps();S.activ
 $('#compose').addEventListener('submit',e=>{e.preventDefault();const v=$('#ceoMsg').value.trim();if(!v)return;const p=proj();p.log.push({id:uid(),kind:'msg',agent:'ceo',text:v,t:Date.now()});$('#ceoMsg').value='';save();renderLog();say('orchestrator','대표님 지시 확인했습니다!')});
 $('#logFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;logFilter=b.dataset.f;renderFilter();renderLog()});
 $('#btnCleanBoard').addEventListener('click',cleanBoard);
+function goAppr(p,focusId){
+  if(p&&p.id!==S.active){if(busy)return setStatus('회의가 끝난 뒤에 다른 프로젝트로 갈 수 있어요','wait');S.active=p.id;auto=false;save();renderAll()}
+  setTab('appr');const pnl=$('#p-appr');if(pnl)pnl.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
+  if(focusId)setTimeout(()=>{const t=$('#ans-'+focusId);if(t)t.focus()},350)}
+$('#inboxAll').addEventListener('click',()=>goAppr(null));
+$('#irows').addEventListener('click',e=>{
+  const q=e.target.closest('[data-iq]'),v=e.target.closest('[data-iv]');const x=inboxCache[+(q||v||{}).dataset?.[q?'iq':'iv']];if(!x)return;
+  if(q){if(busy)return setStatus('회의가 끝난 뒤에 승인할 수 있어요','wait');if(x.a.status!=='pending')return;
+    if(x.p.id!==S.active){S.active=x.p.id;auto=false}decideAp(x.p,x.a,'approve','');return}
+  goAppr(x.p,x.a&&x.a.type==='ask'?x.a.id:null)});
 // 업무 자세히 보기: 누가·언제·어느 발언에서 나왔는지
 function taskSource(p,t){if(t.from)return p.log.find(m=>m.id===t.from)||null;
   const at=t.made||t.t;if(!at)return null;let best=null;for(const m of p.log)if(m.kind==='msg'&&m.agent!=='ceo'&&(m.t||0)<=at+5000&&(m.t||0)>=at-10*60e3)best=m;return best}
@@ -1246,18 +1342,24 @@ $('#apprList').addEventListener('click',e=>{
       sysMsg(`대표가 리아의 근거 후보를 확인하고 E${n} [${lv}] 로 등록했습니다`);say('strategist','새 근거 E'+n+' 확인!')}
     else{a.answer='버림';sysMsg('대표가 근거 후보 하나를 버렸습니다')}
     save();renderAll();return}
-  const note=($('#ans-'+a.id)||{}).value||'';a.status='done';a.t=Date.now();
+  const note=($('#ans-'+a.id)||{}).value||'';
+  if(v==='answer'&&!note.trim()){$('#ans-'+a.id).focus();return}
+  decideAp(p,a,v,note);
+});
+// 결재 처리 (승인함과 결재 알림판이 같이 씀)
+function decideAp(p,a,v,note){
+  note=note||'';a.status='done';a.t=Date.now();
   if(note.trim())p.log.push({id:uid(),kind:'msg',agent:'ceo',text:note.trim(),t:Date.now()});
   if(v==='approve'){a.answer='승인';if(a.back){p.stage=4;sysMsg('대표 승인: "시장 검증" 단계로 돌아갑니다')}else if(a.scale){sysMsg('대표 승인: 확장 단계 운영을 시작합니다')}else{p.stage=Math.min(6,p.stage+1);sysMsg(`대표 승인: "${STAGES[p.stage].ko}" 단계로 넘어갑니다`)}p.stageRound=0;p.status='idle'}
   else if(v==='reject'){a.answer='보류 — 더 조사';sysMsg('대표 결정: 아직 넘어가지 않고 더 조사합니다');p.status='idle'}
   else if(v==='GO'){a.answer='GO';p.stage=6;p.stageRound=0;p.status='idle';sysMsg('대표 결정: GO — 개발·출시 단계로 갑니다')}
   else if(v==='HOLD'){a.answer='HOLD';p.status='hold';sysMsg('대표 결정: HOLD — 프로젝트를 보류합니다')}
   else if(v==='KILL'){a.answer='KILL';p.status='killed';sysMsg('대표 결정: KILL — 프로젝트를 종료합니다. 배운 점은 기록에 남깁니다')}
-  else if(v==='answer'){if(!note.trim()){a.status='pending';$('#ans-'+a.id).focus();return}a.answer='답변함';p.status='idle'}
+  else if(v==='answer'){a.answer='답변함';p.status='idle'}
   else{a.answer='넘어감';p.status='idle'}
   if(!p.approvals.some(blocking)&&p.status==='waiting')p.status='idle';
   save();renderAll();
-});
+}
 $('#ideaQ').addEventListener('input',renderIdeas);
 $('#btnIdeaImp').addEventListener('click',()=>{const el=$('#ideaImp');el.hidden=!el.hidden;if(!el.hidden)$('#ideaTxt').focus()});
 $('#btnIdeaAdd').addEventListener('click',()=>{const lines=$('#ideaTxt').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);let n=S.ideas.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0);lines.forEach(l=>{const parts=l.includes('\t')?l.split('\t'):l.split(/\s[-–—:]\s/);const title=(parts[0]||'').replace(/^\d+[.)]\s*/,'').trim();if(title)S.ideas.push({id:'I'+(++n),title:title.slice(0,120),desc:(parts.slice(1).join(' - ')||'').trim().slice(0,300)})});$('#ideaTxt').value='';$('#ideaImp').hidden=true;save();renderIdeas()});
