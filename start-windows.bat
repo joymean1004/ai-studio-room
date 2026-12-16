@@ -1,12 +1,25 @@
 @echo off
-chcp 65001 >nul
 cd /d "%~dp0"
+title AI STUDIO
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Node.js가 설치되어 있지 않습니다. https://nodejs.org 에서 LTS 버전을 설치한 뒤 다시 실행하세요.
+  echo.
+  echo  [!] Node.js is not installed.
+  echo      Install the LTS version from https://nodejs.org and run this file again.
+  echo.
   pause
   exit /b
 )
-start "" http://localhost:8787
+powershell -NoProfile -Command "try{Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://localhost:8787 >$null; exit 0}catch{exit 1}" >nul 2>nul
+if not errorlevel 1 (
+  start "" http://localhost:8787
+  exit /b
+)
+echo.
+echo  AI STUDIO is running. Keep this window open.
+echo  Close this window to stop it.
+echo.
+start "" cmd /c "timeout /t 2 >nul & start "" http://localhost:8787"
 node server.js
+echo.
 pause
