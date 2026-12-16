@@ -721,7 +721,7 @@ function renderAppr(){
 // 결재 알림판: 모든 프로젝트의 결재를 한곳에 모음
 function inboxItems(){
   const items=[];
-  for(const p of liveProjects()){
+  for(const p of activeProjects()){
     for(const a of p.approvals.filter(blocking)){
       const k=a.type==='advance'?['k-stage','단계 이동']:a.type==='ask'?['k-ask','질문']:a.type==='kill'?['k-kill','종료 제안']:a.type==='gohold'?['k-kill','사업성 판단']:a.type==='stall'?['k-kill','정체 점검']:['k-stage','결재'];
       items.push({p,a,k,text:a.type==='ask'?`대표님께 질문: “${a.question}”`:a.title,quick:a.type==='advance'?'approve':null,label:a.type==='ask'?'답하기':'보기'})}
