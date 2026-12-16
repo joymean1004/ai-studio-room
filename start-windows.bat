@@ -1,6 +1,11 @@
 @echo off
 cd /d "%~dp0"
 title AI STUDIO
+if exist "start-windows.bat.new" (
+  move /y "start-windows.bat.new" "start-windows.bat" >nul
+  start "" "%~dp0start-windows.bat"
+  exit /b
+)
 where node >nul 2>nul
 if errorlevel 1 (
   echo.
@@ -10,6 +15,9 @@ if errorlevel 1 (
   pause
   exit /b
 )
+echo.
+echo  Checking for updates...
+if exist "update-windows.ps1" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0update-windows.ps1"
 powershell -NoProfile -Command "try{Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://localhost:8787 >$null; exit 0}catch{exit 1}" >nul 2>nul
 if not errorlevel 1 (
   start "" http://localhost:8787
