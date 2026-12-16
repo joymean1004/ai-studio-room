@@ -4,8 +4,11 @@ $ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (Test-Path (Join-Path $dir '.git')) {
   if (Get-Command git -ErrorAction SilentlyContinue) {
-    try { git -C $dir pull --ff-only -q; Write-Host '  Updated to the latest version (git).' }
-    catch { Write-Host '  Could not update (git). Starting the current version.' }
+    # Windows PowerShell 5.1 turns git's stderr into an error under 'Stop', so relax it here and judge by the exit code
+    $ErrorActionPreference = 'Continue'
+    git -C $dir pull --ff-only -q 2>$null
+    if ($LASTEXITCODE -eq 0) { Write-Host '  Updated to the latest version (git).' }
+    else { Write-Host '  Could not update (git). Starting the current version.' }
   }
   exit 0
 }
