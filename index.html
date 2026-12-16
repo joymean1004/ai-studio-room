@@ -98,6 +98,12 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .scene{position:relative;aspect-ratio:16/9;border:3px solid var(--wood-d);border-radius:3px;overflow:hidden;background:#000}
 .scene canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
 #ov{position:absolute;inset:0;pointer-events:none}
+.evref{display:inline;font:inherit;font-family:"Galmuri11",monospace;font-size:.9em;padding:0 4px;margin:0 1px;border:2px solid var(--e-obs,#3E9A4F);border-radius:3px;background:var(--paper2);color:var(--ink);cursor:pointer;line-height:1.3}
+.evref:hover,.evref:focus-visible{background:#F2C14E;color:#2A1A08}
+.evref.gone{border-style:dashed;opacity:.6;cursor:help}
+.evpop{position:fixed;z-index:70;width:min(360px,calc(100vw - 24px));padding:12px 14px;background:var(--paper);color:var(--ink);border:3px solid var(--wood-d);border-radius:6px;box-shadow:4px 4px 0 rgba(0,0,0,.4);font-size:14px;line-height:1.5}
+.evpop[hidden]{display:none}.evpop h4{margin:0 0 6px;font-family:"Galmuri11",monospace;font-size:14px;display:flex;gap:8px;align-items:center}
+.evpop a{overflow-wrap:anywhere}.evpop .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .newver{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;max-width:calc(100% - 24px);padding:10px 14px;border:3px solid #2A1A08;border-radius:6px;background:#F2C14E;color:#2A1A08;font-family:"Galmuri11",monospace;font-size:14px;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
 .newver[hidden]{display:none}@media (max-width:600px){.newver{bottom:calc(84px + env(safe-area-inset-bottom))}}.newver .btn{min-height:36px}
 .bb-badge{position:absolute;left:52%;top:12%;z-index:3;padding:1px 6px;border:2px solid #2A1A08;border-radius:3px;background:#E5533D;color:#fff;font-family:"Galmuri9",monospace;font-size:clamp(10px,1.6vw,13px);line-height:1.4;box-shadow:2px 2px 0 rgba(0,0,0,.45);pointer-events:none}
@@ -176,6 +182,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 @media (max-width:600px){.wrap{padding:10px 10px calc(84px + env(safe-area-inset-bottom));gap:12px}.frame{padding:10px}.scene-box{padding:6px}}
 </style>
 <div class="newver" id="newVer" role="status" aria-live="polite" hidden><span>✨ 작업실 새 버전이 있어요</span><button class="btn sm go" id="nvApply">지금 적용</button><button class="btn sm" id="nvLater">나중에</button></div>
+<div class="evpop" id="evPop" role="dialog" aria-label="근거 보기" hidden></div>
 <main class="wrap">
 <div class="left">
   <section class="frame scene-box" aria-label="AI 작업실 화면">
@@ -271,7 +278,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .tinfo:hover,.tinfo:focus-visible{color:var(--ink);background:var(--paper)}
 .tdl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0 0 12px;font-size:14px}.tdl dt{color:var(--ink2)}.tdl dd{margin:0}
 .tquote{margin:0 0 12px;padding:10px 12px;border-left:4px solid var(--c,var(--wood));background:var(--paper2);font-size:14px;white-space:pre-wrap}
-.msg.flash{outline:3px solid #F2C14E;outline-offset:2px}
+.msg.flash,.ev.flash{outline:3px solid #F2C14E;outline-offset:2px}
 .empty{padding:14px;text-align:center;color:var(--ink2);font-size:14px;border:2px dashed var(--line);border-radius:4px}
 @media (max-width:700px){.board{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -655,8 +662,12 @@ function renderSteps(){
   $('#goal').innerHTML=`<strong>${p.status==='killed'?'종료된 프로젝트':p.status==='hold'?'보류 중':'지금 단계'}: ${esc(st.ko)}</strong> · ${esc(st.goal)}<br><b>통과 기준:</b> ${esc(PASS[p.stage])}`;
   $('#projSel').innerHTML=liveProjects().filter(x=>!archived(x)||x.id===p.id).map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)} · ${(x.stage||0)+1}단계 · 회의 ${x.round||0}번 · 근거 ${(x.evidence||[]).length}개${x.status==='killed'?' (종료)':x.status==='hold'?' (보류)':''}</option>`).join('');
 }
+// 발언 속 E번호(E3 등)를 누르면 그 근거를 바로 보여 주는 버튼으로 바꿈
+function evLink(text){const p=proj(),ev=Object.fromEntries((p.evidence||[]).map(e=>[e.id,e]));
+  return esc(text).replace(/(^|[^A-Za-z0-9])(E\d{1,3})(?![0-9])/g,(m,pre,id)=>{const e=ev[id];
+    return pre+(e?`<button type="button" class="evref" data-ev="${id}" title="${esc(e.text.slice(0,120))}">${id}</button>`:`<span class="evref gone" title="근거 창고에 없는 번호예요 (삭제됐거나 잘못 말함)">${id}</span>`)})}
 function claimHTML(cl){
-  return `<li style="--c:${cl.level==='INFERRED'?'var(--e-inf)':LV[cl.level].c}"><span class="chip" style="color:${LV[cl.level].c}">${cl.level}</span>${esc(cl.text)}${cl.ref&&cl.ref.length?` <b>(${esc(cl.ref.join(', '))})</b>`:''}</li>`;
+  return `<li style="--c:${cl.level==='INFERRED'?'var(--e-inf)':LV[cl.level].c}"><span class="chip" style="color:${LV[cl.level].c}">${cl.level}</span>${evLink(cl.text)}${cl.ref&&cl.ref.length?` <b>(${evLink(cl.ref.join(', '))})</b>`:''}</li>`;
 }
 let logFilter='all',logToday=false;const openMtg=new Set(),closedMtg=new Set();
 function renderLog(){
@@ -671,9 +682,9 @@ function renderLog(){
     return `<article class="msg ${m.agent==='ceo'?'user':''}" id="lm-${esc(m.id)}" style="--c:${a.c}">
       <div class="av">${m.agent==='ceo'?ceoAvatar():avatar(m.agent)}</div>
       <div><div class="who"><b style="color:${a.c}">${esc(a.nick)}</b><span>${esc(a.ko)}</span>${m.stance&&STANCE[m.stance]?`<span class="chip st-${m.stance}">${STANCE[m.stance]}</span>`:''}${m.model?`<span class="model">${esc(m.provider)} · ${esc(m.model)}${m.web!=null?` · 웹 검색 ${m.web}회`:''}</span>`:''}<time>${hhmm(m.t)}</time></div>
-      <p>${esc(m.text)}</p>
+      <p>${evLink(m.text)}</p>
       ${m.claims&&m.claims.length?`<ul class="claims">${m.claims.map(claimHTML).join('')}</ul>`:''}
-      ${m.extra?`<p class="help" style="margin-top:6px">${esc(m.extra)}</p>`:''}</div></article>`};
+      ${m.extra?`<p class="help" style="margin-top:6px">${evLink(m.extra)}</p>`:''}</div></article>`};
   // "— N번째 회의 ·" 안내 줄을 기준으로 회의별로 묶음. 마지막 회의만 펼치고 지난 회의는 접음
   const groups=[];let g={key:'pre',head:null,items:[]};
   for(const m of items.slice(-200)){const mm=m.kind==='sys'&&/^— (\d+)번째 회의 · (.+?) —$/.exec(m.text);
@@ -699,7 +710,7 @@ function renderEvidence(){
   const p=proj(),cnt=l=>p.evidence.filter(e=>e.level===l).length;
   const inferredClaims=p.log.reduce((n,m)=>n+(m.claims||[]).filter(c=>c.level==='INFERRED').length,0);
   $('#levels').innerHTML=Object.entries(LV).map(([k,v])=>`<div class="lv" style="--c:${v.c}"><b>${k} · ${v.ko}</b><em>${k==='INFERRED'?cnt(k)+inferredClaims:cnt(k)}</em><span>${v.d}${k==='INFERRED'?' (AI 주장 포함)':''}</span></div>`).join('');
-  $('#evList').innerHTML=p.evidence.length?p.evidence.slice().reverse().map(e=>`<div class="ev"><span class="id">${esc(e.id)}</span><div><p>${esc(e.text)}</p>${e.src?(/^https?:\/\//.test(e.src)?`<a href="${esc(e.src)}" target="_blank" rel="noopener">${esc(e.src)}</a>`:`<span class="help">${esc(e.src)}</span>`):''}<div class="help">${esc(STAGES[e.stage]?.ko||'')} · ${hhmm(e.t)}</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="chip" style="color:${LV[e.level].c}">${e.level}</span>${e.by==='ai-cross'?`<span class="chip aix" title="${esc(e.verify?.reason||'')}">AI 교차검증</span><button class="btn sm" data-okev="${esc(e.id)}">내가 확인함</button>`:''}<button class="btn sm ghost" data-delev="${esc(e.id)}" aria-label="${esc(e.id)} 삭제">삭제</button></div></div>`).join(''):'<div class="empty">'+(liaCanSearch()?"아직 등록된 근거가 없습니다. 회의 때 리아가 인터넷에서 자료를 찾고, 세오가 확인한 것만 여기에 들어와요. 대표님이 직접 아는 사실은 아래에서 추가해 주세요.":"아직 등록된 근거가 없습니다. 지금은 리아가 인터넷 검색을 못 해요. 노트북의 AI 작업실에서 회의하거나, 업무 보드의 ‘대표 확인 필요’ 요청을 직접 확인해 아래에서 등록해 주세요.")+'</div>';
+  $('#evList').innerHTML=p.evidence.length?p.evidence.slice().reverse().map(e=>`<div class="ev" id="ev-${esc(e.id)}"><span class="id">${esc(e.id)}</span><div><p>${esc(e.text)}</p>${e.src?(/^https?:\/\//.test(e.src)?`<a href="${esc(e.src)}" target="_blank" rel="noopener">${esc(e.src)}</a>`:`<span class="help">${esc(e.src)}</span>`):''}<div class="help">${esc(STAGES[e.stage]?.ko||'')} · ${hhmm(e.t)}</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="chip" style="color:${LV[e.level].c}">${e.level}</span>${e.by==='ai-cross'?`<span class="chip aix" title="${esc(e.verify?.reason||'')}">AI 교차검증</span><button class="btn sm" data-okev="${esc(e.id)}">내가 확인함</button>`:''}<button class="btn sm ghost" data-delev="${esc(e.id)}" aria-label="${esc(e.id)} 삭제">삭제</button></div></div>`).join(''):'<div class="empty">'+(liaCanSearch()?"아직 등록된 근거가 없습니다. 회의 때 리아가 인터넷에서 자료를 찾고, 세오가 확인한 것만 여기에 들어와요. 대표님이 직접 아는 사실은 아래에서 추가해 주세요.":"아직 등록된 근거가 없습니다. 지금은 리아가 인터넷 검색을 못 해요. 노트북의 AI 작업실에서 회의하거나, 업무 보드의 ‘대표 확인 필요’ 요청을 직접 확인해 아래에서 등록해 주세요.")+'</div>';
 }
 function gateHTML(p){
   const c=l=>p.evidence.filter(e=>e.level===l).length,strong=c('OBSERVED')+c('BEHAVIORAL')+c('PAID');
@@ -1006,7 +1017,7 @@ const BASE_RULES=`너는 '1인 AI 사업 스튜디오(AI STUDIO)'의 직원이�
 - AI가 그럴듯하다고 생각하는 것과 고객이 돈을 낼 사업은 다르다.
 - Evidence 등급: INFERRED(AI 추론, 근거로 쓰지 않음) < OBSERVED(실제 외부 자료·사용자 사례) < BEHAVIORAL(workaround 제작·반복 행동) < PAID(실제 결제).
 {{WEB}}
-- 근거 창고에 있는 항목만 실제 근거다. 근거를 언급할 때는 반드시 E번호(예: E2)를 붙여라.
+- 근거 창고에 있는 항목만 실제 근거다. 근거를 언급할 때는 반드시 E번호를 붙이고, 바로 뒤 괄호에 그 근거가 무엇인지 15자 안팎의 짧은 설명을 붙여라. 예: E2(배민 사장님 리뷰 불만 글). 같은 발언에서 같은 근거를 다시 말할 때는 E번호만 써도 된다.
 - AI끼리 토론하고 동의했다는 사실 자체는 근거가 아니다.
 - 다른 직원 의견에 무조건 동의하지 마라. 근거가 약하면 분명히 반대해라.
 - 대표는 개발자가 아닌 일반인이다. 쉬운 한국어로, 짧고 구체적으로 말해라.
@@ -1036,7 +1047,7 @@ function schemaFor(step,p,web){
       return `{"say":"MVP 범위와 출시 후 측정할 지표 (4문장 이내)","tasks":[{"agent":"builder","title":"개발 업무 한 줄"}],"stance":"agree|oppose|hold"}`;
     case 'orchestrator:decide':{
       const d=p.stage===5?'"decision":"more|go|hold|kill"':p.stage===6?'"decision":"more|advance|back"':'"decision":"more|advance|ask_user|kill"';
-      return `{"say":"오늘 회의 결론. 근거(E번호)와 추론을 구분해서 (3문장 이내)",${d},"question":"대표에게 물을 질문 (ask_user일 때만, 아니면 빈 문자열)","reason":"kill이나 hold일 때 그 이유와 근거 번호(E번호) 한두 문장, 아니면 빈 문자열","task_updates":[{"id":"열린 업무의 T번호","status":"done|doing|drop"}],"tasks":[{"agent":"researcher|strategist|builder|operator","title":"다음 업무 한 줄"}]}`}
+      return `{"say":"오늘 회의 결론. 근거(E번호와 짧은 설명)와 추론을 구분해서 (3문장 이내)",${d},"question":"대표에게 물을 질문 (ask_user일 때만, 아니면 빈 문자열)","reason":"kill이나 hold일 때 그 이유와 근거 번호(E번호) 한두 문장, 아니면 빈 문자열","task_updates":[{"id":"열린 업무의 T번호","status":"done|doing|drop"}],"tasks":[{"agent":"researcher|strategist|builder|operator","title":"다음 업무 한 줄"}]}`}
     case 'operator':return `{"say":"회의록 3줄 요약 (줄바꿈으로 구분)","next":["다음에 할 일 한 줄"]}`;
   }
 }
@@ -1464,6 +1475,17 @@ function decideAp(p,a,v,note){
   save();renderAll();
 }
 $('#ideaQ').addEventListener('input',renderIdeas);
+// E번호 버튼 → 근거 팝업
+document.addEventListener('click',e=>{const pop=$('#evPop'),b=e.target.closest('.evref[data-ev]');
+  if(b){const x=(proj().evidence||[]).find(v=>v.id===b.dataset.ev);if(!x)return;
+    const L=LV[x.level]||{c:'inherit'};
+    pop.innerHTML=`<h4>${esc(x.id)} <span class="chip" style="color:${L.c}">${esc(x.level)}</span>${x.by==='ai-cross'?'<span class="chip">AI 교차검증</span>':x.by==='ceo-checked'?'<span class="chip">대표 확인</span>':''}</h4><p style="margin:0">${esc(x.text)}</p>${x.src?(/^https?:\/\//.test(x.src)?`<p style="margin:6px 0 0"><a href="${esc(x.src)}" target="_blank" rel="noopener noreferrer">${esc(x.src)}</a></p>`:`<p class="help" style="margin:6px 0 0">${esc(x.src)}</p>`):''}<div class="row"><button class="btn sm" data-evgo="1">근거 창고에서 보기</button><button class="btn sm" data-evx="1">닫기</button></div>`;
+    pop.dataset.ev=x.id;pop.hidden=false;const r=b.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
+    pop.style.left=Math.max(12,Math.min(innerWidth-pw-12,r.left))+'px';pop.style.top=(r.bottom+ph+12<innerHeight?r.bottom+6:Math.max(12,r.top-ph-6))+'px';
+    pop.querySelector('[data-evx]').focus();return}
+  if(e.target.closest('[data-evgo]')){const id=pop.dataset.ev;pop.hidden=true;setTab('evi');setTimeout(()=>{const el=document.getElementById('ev-'+id);if(el){el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}},80);return}
+  if(!e.target.closest('#evPop')||e.target.closest('[data-evx]'))pop.hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#evPop').hidden=true});
 $('#pastList').addEventListener('click',e=>{const r=e.target.closest('[data-revive]'),k=e.target.closest('[data-peek]');
   if(r){if(busy)return;if(r.dataset.armed)reviveProj(r.dataset.revive);else{r.dataset.armed=1;r.textContent='정말 살릴까요? 한 번 더';setTimeout(()=>{delete r.dataset.armed;r.textContent='다시 살리기'},4000)}}
   else if(k){if(busy)return;S.active=k.dataset.peek;auto=false;save();renderAll();setTab('log')}});
