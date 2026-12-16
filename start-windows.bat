@@ -19,7 +19,7 @@ echo.
 echo  AI STUDIO is running. Keep this window open.
 echo  Close this window to stop it.
 echo.
-start "" cmd /c "timeout /t 2 >nul & start "" http://localhost:8787"
+start "" /min powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 2; Start-Process 'http://localhost:8787'"
 node server.js
 echo.
 pause
