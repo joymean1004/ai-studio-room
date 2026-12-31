@@ -40,4 +40,9 @@ check('종류 요약과 뉴스 쏠림 표시', ev(`kindSummary(${L(['news', 'new
 check('레딧 업무는 대표 확인, 나머지는 리아', ev(`onlyCeo({title:'[근거 수집] x (레딧 r/a)'})`) && !ev(`onlyCeo({title:'[근거 수집] x (GitHub)'})`));
 const mig = c => { st.set('aistudio.farm.v1', JSON.stringify({ ...JSON.parse(ev('JSON.stringify(S)')), scout: { inbox: [], seen: [], cons: c }, settings: { ...JSON.parse(ev('JSON.stringify(S.settings)')), _modelVer: 6 } })); const c2 = { ...ctx, document: stub() }; c2.window = c2; vm.createContext(c2); vm.runInContext(code, c2); return c2.__ev('S.scout.cons'); };
 check('예전 기본 조건만 전 세계로, 직접 쓴 조건은 유지', mig('혼자 운영 가능, 초기 비용 작게, 한국 시장').includes('전 세계') && mig('부산만') === '부산만');
+const W = o => JSON.parse(ev(`JSON.stringify(fixWorld(${JSON.stringify(o)}))`));
+const w1 = W({ projects: [{ id: 'a', cons: '혼자 운영 가능, 한국 시장', stage: 2 }, { id: 'b', cons: '부산만' }, { id: 'c', cons: '한국 시장', w: 1 }], scout: { cons: '부산만' } });
+check('기존 프로젝트 조건 → 전 세계 시장 (다른 조건·새로 직접 쓴 것은 유지)', w1.projects.map(p => p.cons).join('|') === '혼자 운영 가능, 전 세계 시장|부산만|한국 시장' && w1.projects[0].stage === 2 && w1.scout.cons === '부산만');
+ev(`window.oldR={projects:[{id:'z',name:'옛것',cons:'한국 시장',log:[{id:'l',t:9e15}],tasks:[],evidence:[],approvals:[]}],ideas:[]}`);
+check('금고에서 옛 기록을 받아와도 전 세계 시장', ev(`mergeState(S,oldR).projects.find(p=>p.id==='z').cons`) === '전 세계 시장');
 console.log(`${ok} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

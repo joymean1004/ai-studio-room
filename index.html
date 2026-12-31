@@ -573,7 +573,12 @@ const STANCE={agree:'찬성',oppose:'반대',hold:'보류'};
 const KEY='aistudio.farm.v1';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-function newProject(name,signal,cons){return {id:uid(),name,signal:signal||'',cons:cons||'',stage:0,stageRound:0,round:0,status:'idle',created:Date.now(),log:[],tasks:[],evidence:[],approvals:[]}}
+// 예전 프로젝트·탐색 조건의 '한국 시장'을 한 번만 '전 세계 시장'으로 (w 표시가 있으면 이미 바꿨거나 새로 만든 것 → 대표가 쓴 그대로 둠)
+function fixWorld(st){
+  (st.projects||[]).forEach(p=>{if(p.w||p.deleted)return;p.cons=String(p.cons||'').replace(/(한국|국내)\s*시장/g,'전 세계 시장');p.w=1});
+  const c=st.scout;if(c&&!c.w){if(c.cons==='혼자 운영 가능, 초기 비용 작게, 한국 시장')c.cons='혼자 운영 가능, 초기 비용 작게, 전 세계 시장';c.w=1}
+  return st}
+function newProject(name,signal,cons){return {id:uid(),w:1,name,signal:signal||'',cons:cons||'',stage:0,stageRound:0,round:0,status:'idle',created:Date.now(),log:[],tasks:[],evidence:[],approvals:[]}}
 function provDefault(k){return {key:'',model:PROVIDERS[k].def,ok:null,on:true,cap:40}}
 function defaults(){
   const p=newProject('소상공인 리뷰 관리','동네 가게 사장님들이 생성형 AI로 리뷰 답글과 홍보 문구를 쓰기 시작함','혼자 운영 가능, 초기 비용 작게, 한국 시장');
@@ -597,8 +602,7 @@ if(!S||!S.projects||!S.projects.length)S=defaults();
   if(S.settings._modelVer<5){const r=S.settings.roles;if(r.builder==='openrouter')r.builder='gemini';if(r.operator==='groq')r.operator='openrouter';S.settings._modelVer=5}
   // v6: 세오(GPT) 기본 모델을 Astra → Sol (빠르고 구독을 덜 씀). 대표가 직접 고른 다른 모델은 그대로
   if(S.settings._modelVer<6){const c=S.settings.providers.codex;if(c&&(!c.model||c.model==='gpt-6.3-astra'))c.model='gpt-6.2-sol';S.settings._modelVer=6}
-  // v7: 새 아이디어 찾기를 전 세계 기준으로 (예전 기본 조건 그대로일 때만. 대표가 직접 고친 조건은 유지)
-  if(S.settings._modelVer<7){if(S.scout.cons==='혼자 운영 가능, 초기 비용 작게, 한국 시장')S.scout.cons='혼자 운영 가능, 초기 비용 작게, 전 세계 시장';S.settings._modelVer=7}}
+  fixWorld(S)}
 function save(push){try{if(push!==false){S.upd=Date.now();const a=S.projects.find(p=>p.id===S.active);if(a)a.upd=S.upd}localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(push!==false)try{syQueue()}catch(e){}}
 const liveProjects=()=>S.projects.filter(p=>!p.deleted);
 const proj=()=>{const L=liveProjects();return L.find(p=>p.id===S.active)||L[0]||S.projects[0]};
@@ -1627,7 +1631,7 @@ function mergeState(local,remote){if(!remote)return local;const out={...local};
   out.ideas=byId(local.ideas,remote.ideas,(x,y)=>x);
   const ls=local.scout||{inbox:[],seen:[]},rs=remote.scout||{inbox:[],seen:[]};
   out.scout={...ls,inbox:byId(ls.inbox,rs.inbox,decided).slice(-60),seen:[...new Set([...(ls.seen||[]),...(rs.seen||[])])].slice(-80)};
-  out.upd=Math.max(local.upd||0,remote.upd||0);return out}
+  out.upd=Math.max(local.upd||0,remote.upd||0);return fixWorld(out)}
 async function ghGet(){const h={Accept:'application/vnd.github+json'};if(SY.tok)h.Authorization='Bearer '+SY.tok;
   const r=await fetch(`https://api.github.com/repos/${SY.repo}/contents/${SYNC_PATH}?t=${Date.now()}`,{headers:h,cache:'no-store'});
   if(r.status===404)return {sha:null,file:null};if(!r.ok)throw httpErr(r.status,'GitHub에서 기록을 못 받았어요');

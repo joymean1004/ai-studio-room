@@ -82,7 +82,7 @@ const run = s => ctx.__ev(s);
 ctx.__file = fs.existsSync(DATA) ? JSON.parse(fs.readFileSync(DATA, 'utf8')) : null;
 ctx.__pass = env.STUDIO_PASSWORD;
 if (ctx.__file) {
-  try { await run(`(async()=>{const r=await studioDecrypt(__file,__pass);Object.assign(S,mergeState(S,r));S.projects=r.projects;S.scout=r.scout;S.ideas=r.ideas||[];S.upd=r.upd;if(!S.projects.some(p=>p.id===S.active))S.active=S.projects[0].id})()`); }
+  try { await run(`(async()=>{const r=await studioDecrypt(__file,__pass);Object.assign(S,mergeState(S,r));S.projects=r.projects;S.scout=r.scout;fixWorld(S);S.ideas=r.ideas||[];S.upd=r.upd;if(!S.projects.some(p=>p.id===S.active))S.active=S.projects[0].id})()`); }
   catch (e) { console.error('[studio] 기록을 열 수 없어요:', e.message, '— STUDIO_PASSWORD가 처음 정한 비밀번호와 같은지 확인해 주세요.'); await finish(4); }
   log('기록 불러옴:', run('S.projects.length'), '개 프로젝트');
 } else log('기록 파일이 없어 새로 시작합니다');
