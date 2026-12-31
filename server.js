@@ -157,7 +157,7 @@ async function fetchPage(raw) {
     let r;
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
     try {
-      r = await fetch(u, { redirect: 'manual', signal: ac.signal, headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36', 'accept': 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5', 'accept-language': 'ko,en;q=0.8' } });
+      r = await fetch(u, { redirect: 'manual', signal: ac.signal, headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36', 'accept': 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5', 'accept-language': 'en,ko;q=0.8' } });
     } catch (e) { clearTimeout(to); return { ok: false, kind: 'blocked', note: e.name === 'AbortError' ? '사이트 응답이 너무 느려요' : '사이트에 연결하지 못했어요' }; }
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
       clearTimeout(to); try { r.body && r.body.cancel(); } catch (e) {}

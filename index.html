@@ -298,6 +298,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .ev p{margin:0;font-size:15px}
 .ev a{color:var(--e-obs);overflow-wrap:anywhere;font-size:13px}
 .ev .id{font-family:"Galmuri11",monospace;font-size:13px}
+.chip.kind{font-size:11px;padding:0 6px;color:var(--ink2)}.chip.k-src-community,.chip.k-src-review{color:var(--e-beh)}.chip.k-src-news{color:var(--e-obs)}.chip.k-src-price{color:var(--e-paid,var(--ink))}
 .chip.aix{color:var(--e-inf);border-style:dashed}
 .autonote{margin:6px 0;padding:6px 8px;border:2px dashed var(--line);border-radius:3px;font-size:13px}
 .autonote.run{opacity:.8}
@@ -309,6 +310,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
         <h3>근거 창고 (Evidence)</h3>
         <p class="help" style="margin-bottom:10px">AI가 말한 내용과 AI끼리 토론한 결과는 근거로 치지 않습니다. 실제 자료나 사람들의 행동을 직접 확인한 것만 여기에 등록하세요. AI 직원들은 이 근거 번호(E1, E2…)를 보고 판단합니다.</p>
         <div class="levels" id="levels"></div>
+        <p class="help" id="evKinds" hidden></p>
         <div id="evList"></div>
         <form class="evform" id="evForm">
           <div class="field"><label for="evText">확인한 내용</label><input class="inp" id="evText" required placeholder="예: 카페 사장 카페에 '리뷰 답글 매일 1시간' 글 다수"></div>
@@ -498,7 +500,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
     <form id="newForm">
       <div class="field"><label for="npName">프로젝트 이름</label><input class="inp" id="npName" required placeholder="예: 소상공인 리뷰 관리"></div>
       <div class="field"><label for="npSig">관찰할 분야나 변화 신호</label><textarea class="inp" id="npSig" placeholder="예: 소상공인들이 생성형 AI로 리뷰 답글과 홍보 문구를 쓰기 시작함. 아직 아이디어가 아니라 '변화'를 적어주세요."></textarea></div>
-      <div class="field"><label for="npCon">조건이나 제약 (선택)</label><input class="inp" id="npCon" placeholder="예: 혼자 운영 가능, 초기 비용 50만원 이하, 한국 시장"></div>
+      <div class="field"><label for="npCon">조건이나 제약 (선택)</label><input class="inp" id="npCon" placeholder="예: 혼자 운영 가능, 초기 비용 50만원 이하, 전 세계 시장"></div>
       <button class="btn go" type="submit">작업실에 배정하기</button>
     </form>
   </div>
@@ -510,7 +512,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
     <form id="scoutForm">
       <p class="help" style="margin-bottom:10px">리아가 웹에서 요즘 생긴 변화(새 기술, 규제, 가격, 사람들의 새로운 불편)를 찾고, 세오가 "일시적 유행인지, 진짜 변화인지" 걸러요. 괜찮은 것만 <b>승인함</b>에 "새 프로젝트 후보"로 올라오고, 대표님이 "이거 파보자"를 누르면 새 프로젝트가 만들어져요. 2~4분 걸려요.</p>
       <div class="field"><label for="scFocus">관심 분야 (선택, 비워두면 넓게 찾아요)</label><input class="inp" id="scFocus" placeholder="예: 소상공인, 1인 가구, 반려동물, 교육, 시니어"></div>
-      <div class="field"><label for="scCons">대표님 조건</label><input class="inp" id="scCons" placeholder="예: 혼자 운영 가능, 초기 비용 작게, 한국 시장"></div>
+      <div class="field"><label for="scCons">대표님 조건</label><input class="inp" id="scCons" placeholder="예: 혼자 운영 가능, 초기 비용 작게, 전 세계 시장"></div>
       <button class="btn go" type="submit">탐색 시작</button>
     </form>
   </div>
@@ -575,7 +577,7 @@ function newProject(name,signal,cons){return {id:uid(),name,signal:signal||'',co
 function provDefault(k){return {key:'',model:PROVIDERS[k].def,ok:null,on:true,cap:40}}
 function defaults(){
   const p=newProject('소상공인 리뷰 관리','동네 가게 사장님들이 생성형 AI로 리뷰 답글과 홍보 문구를 쓰기 시작함','혼자 운영 가능, 초기 비용 작게, 한국 시장');
-  return {v:1,theme:null,active:p.id,projects:[p],ideas:[],usage:{date:today(),n:{}},scout:{inbox:[],seen:[],focus:'',cons:'혼자 운영 가능, 초기 비용 작게, 한국 시장'},
+  return {v:1,theme:null,active:p.id,projects:[p],ideas:[],usage:{date:today(),n:{}},scout:{inbox:[],seen:[],focus:'',cons:'혼자 운영 가능, 초기 비용 작게, 전 세계 시장'},
     settings:{demo:true,useProxy:false,delay:4,maxRounds:6,operator:true,
       providers:Object.fromEntries(Object.keys(PROVIDERS).map(k=>[k,provDefault(k)])),
       roles:{orchestrator:'gemini',researcher:'claude',strategist:'codex',builder:'gemini',operator:'openrouter'}}};
@@ -584,7 +586,7 @@ let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.projects||!S.projects.length)S=defaults();
 {const d=defaults();S.settings=Object.assign(d.settings,S.settings||{});for(const k in PROVIDERS)S.settings.providers[k]=Object.assign(provDefault(k),S.settings.providers[k]||{});S.settings.roles=Object.assign(d.settings.roles,S.settings.roles||{});S.ideas=S.ideas||[];S.usage=S.usage||{date:today(),n:{}};
-  S.scout=Object.assign({inbox:[],seen:[],focus:'',cons:'혼자 운영 가능, 초기 비용 작게, 한국 시장'},S.scout||{});
+  S.scout=Object.assign({inbox:[],seen:[],focus:'',cons:'혼자 운영 가능, 초기 비용 작게, 전 세계 시장'},S.scout||{});
   // 기본 모델 변경(v2): 예전 기본값을 쓰고 있으면 새 기본값으로 올림. 직접 고른 모델은 유지
   if((S.settings._modelVer||0)<2){const g=S.settings.providers.gemini;if(!g.model||/lite|^gemini-flash-latest$|2\.[05]/.test(g.model))g.model=PROVIDERS.gemini.def;S.settings._modelVer=2}
   // v3: 리아=Claude 구독, 세오=GPT 구독 (예전 기본 배정 그대로일 때만 바꿈)
@@ -594,7 +596,9 @@ if(!S||!S.projects||!S.projects.length)S=defaults();
   // v5: 노아=메타 Muse(OpenRouter), 하나=Gemini (예전 기본 배정 그대로일 때만)
   if(S.settings._modelVer<5){const r=S.settings.roles;if(r.builder==='openrouter')r.builder='gemini';if(r.operator==='groq')r.operator='openrouter';S.settings._modelVer=5}
   // v6: 세오(GPT) 기본 모델을 Astra → Sol (빠르고 구독을 덜 씀). 대표가 직접 고른 다른 모델은 그대로
-  if(S.settings._modelVer<6){const c=S.settings.providers.codex;if(c&&(!c.model||c.model==='gpt-6.3-astra'))c.model='gpt-6.2-sol';S.settings._modelVer=6}}
+  if(S.settings._modelVer<6){const c=S.settings.providers.codex;if(c&&(!c.model||c.model==='gpt-6.3-astra'))c.model='gpt-6.2-sol';S.settings._modelVer=6}
+  // v7: 새 아이디어 찾기를 전 세계 기준으로 (예전 기본 조건 그대로일 때만. 대표가 직접 고친 조건은 유지)
+  if(S.settings._modelVer<7){if(S.scout.cons==='혼자 운영 가능, 초기 비용 작게, 한국 시장')S.scout.cons='혼자 운영 가능, 초기 비용 작게, 전 세계 시장';S.settings._modelVer=7}}
 function save(push){try{if(push!==false){S.upd=Date.now();const a=S.projects.find(p=>p.id===S.active);if(a)a.upd=S.upd}localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(push!==false)try{syQueue()}catch(e){}}
 const liveProjects=()=>S.projects.filter(p=>!p.deleted);
 const proj=()=>{const L=liveProjects();return L.find(p=>p.id===S.active)||L[0]||S.projects[0]};
@@ -704,13 +708,27 @@ function renderFilter(){
 function renderBoard(){
   const p=proj(),cols=[['todo','할 일'],['doing','진행 중'],['done','완료']];
   const liaWeb=liaCanSearch();
-  $('#board').innerHTML=cols.map(([k,v])=>{const ts=p.tasks.filter(t=>t.status===k);return `<div class="col"><h4>${v} (${ts.length})</h4>${ts.length?ts.slice(-30).reverse().map(t=>{const a=AG[t.agent]||CEO;return `<div class="trow"><button class="task" data-task="${t.id}" style="--c:${a.c}"><span>${esc(t.title)}<small>${esc(a.nick)} · ${STAGES[t.stage]?esc(STAGES[t.stage].ko):''}${t.human&&t.status!=='done'?(liaWeb?' · <span class="human" title="리아가 다음 회의 때 인터넷으로 직접 찾아봐요. 대표님은 따로 안 하셔도 돼요">리아 조사 예정</span>':' · <span class="human" title="지금은 리아가 인터넷 검색을 못 해요 (노트북의 AI 작업실에서 열면 리아가 직접 찾아요)">대표 확인 필요</span>'):''}${t.dropped&&t.status==='done'?' · 필요 없어 정리됨':''}</small></span></button><button class="tinfo" data-tinfo="${t.id}" title="자세히 보기" aria-label="${esc(t.title.slice(0,30))} 자세히 보기">ⓘ</button></div>`}).join(''):'<div class="empty">비어 있음</div>'}</div>`}).join('');
+  $('#board').innerHTML=cols.map(([k,v])=>{const ts=p.tasks.filter(t=>t.status===k);return `<div class="col"><h4>${v} (${ts.length})</h4>${ts.length?ts.slice(-30).reverse().map(t=>{const a=AG[t.agent]||CEO;return `<div class="trow"><button class="task" data-task="${t.id}" style="--c:${a.c}"><span>${esc(t.title)}<small>${esc(a.nick)} · ${STAGES[t.stage]?esc(STAGES[t.stage].ko):''}${t.human&&t.status!=='done'?(liaWeb&&!onlyCeo(t)?' · <span class="human" title="리아가 다음 회의 때 인터넷으로 직접 찾아봐요. 대표님은 따로 안 하셔도 돼요">리아 조사 예정</span>':' · <span class="human" title="지금은 리아가 인터넷 검색을 못 해요 (노트북의 AI 작업실에서 열면 리아가 직접 찾아요)">대표 확인 필요</span>'):''}${t.dropped&&t.status==='done'?' · 필요 없어 정리됨':''}</small></span></button><button class="tinfo" data-tinfo="${t.id}" title="자세히 보기" aria-label="${esc(t.title.slice(0,30))} 자세히 보기">ⓘ</button></div>`}).join(''):'<div class="empty">비어 있음</div>'}</div>`}).join('');
 }
+// 출처 종류: 잘 알려진 사이트는 주소로 정하고, 나머지는 찾은 AI가 적은 종류를 씀
+const KIND={news:'뉴스',community:'커뮤니티',review:'후기',stats:'통계',price:'가격표',official:'공식 발표',other:'기타'};
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^(www|m|old|mobile)\./,'')}catch(e){return ''}};
+const isHost=(h,...L)=>L.some(d=>h===d||h.endsWith('.'+d));
+function srcKind(url,given){const h=hostOf(url);if(!h)return '';
+  if(isHost(h,'reddit.com','x.com','twitter.com','threads.com','threads.net','news.ycombinator.com','dev.to','indiehackers.com','stackoverflow.com','stackexchange.com','quora.com','cafe.naver.com','clien.net','dcinside.com'))return 'community';
+  if(h==='github.com'&&/\/(issues|discussions|pull)\b/.test(url))return 'community';
+  if(isHost(h,'apps.apple.com','play.google.com','g2.com','capterra.com','trustpilot.com'))return given==='price'?'price':'review';
+  return KIND[given]?given:''}
+const kindChip=(url,kind)=>{const h=hostOf(url);if(!h)return '';const k=srcKind(url,kind);return `<span class="chip kind k-src-${k||'none'}">${KIND[k]||'종류 모름'}</span> <span class="help" style="display:inline">${esc(h)}</span>`};
+function kindSummary(list){const n={};(list||[]).forEach(e=>{if(!hostOf(e.src))return;const k=srcKind(e.src,e.kind)||'none';n[k]=(n[k]||0)+1});
+  return Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${KIND[k]||'종류 모름'} ${v}`).join(' · ')}
+function newsHeavy(list){const L=(list||[]).filter(e=>hostOf(e.src));return L.length>=4&&L.filter(e=>srcKind(e.src,e.kind)==='news').length*2>L.length}
 function renderEvidence(){
   const p=proj(),cnt=l=>p.evidence.filter(e=>e.level===l).length;
   const inferredClaims=p.log.reduce((n,m)=>n+(m.claims||[]).filter(c=>c.level==='INFERRED').length,0);
   $('#levels').innerHTML=Object.entries(LV).map(([k,v])=>`<div class="lv" style="--c:${v.c}"><b>${k} · ${v.ko}</b><em>${k==='INFERRED'?cnt(k)+inferredClaims:cnt(k)}</em><span>${v.d}${k==='INFERRED'?' (AI 주장 포함)':''}</span></div>`).join('');
-  $('#evList').innerHTML=p.evidence.length?p.evidence.slice().reverse().map(e=>`<div class="ev" id="ev-${esc(e.id)}"><span class="id">${esc(e.id)}</span><div><p>${esc(e.text)}</p>${e.src?(/^https?:\/\//.test(e.src)?`<a href="${esc(e.src)}" target="_blank" rel="noopener">${esc(e.src)}</a>`:`<span class="help">${esc(e.src)}</span>`):''}<div class="help">${esc(STAGES[e.stage]?.ko||'')} · ${hhmm(e.t)}</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="chip" style="color:${LV[e.level].c}">${e.level}</span>${e.by==='ai-cross'?`<span class="chip aix" title="${esc(e.verify?.reason||'')}">AI 교차검증</span><button class="btn sm" data-okev="${esc(e.id)}">내가 확인함</button>`:''}<button class="btn sm ghost" data-delev="${esc(e.id)}" aria-label="${esc(e.id)} 삭제">삭제</button></div></div>`).join(''):'<div class="empty">'+(liaCanSearch()?"아직 등록된 근거가 없습니다. 회의 때 리아가 인터넷에서 자료를 찾고, 세오가 확인한 것만 여기에 들어와요. 대표님이 직접 아는 사실은 아래에서 추가해 주세요.":"아직 등록된 근거가 없습니다. 지금은 리아가 인터넷 검색을 못 해요. 노트북의 AI 작업실에서 회의하거나, 업무 보드의 ‘대표 확인 필요’ 요청을 직접 확인해 아래에서 등록해 주세요.")+'</div>';
+  const ks=kindSummary(p.evidence);$('#evKinds').hidden=!ks;$('#evKinds').innerHTML=ks?`<b>출처 종류</b> ${ks}${newsHeavy(p.evidence)?' — <b>뉴스에 쏠려 있어요</b>':''}`:'';
+  $('#evList').innerHTML=p.evidence.length?p.evidence.slice().reverse().map(e=>`<div class="ev" id="ev-${esc(e.id)}"><span class="id">${esc(e.id)}</span><div><p>${esc(e.text)}</p>${e.src?(/^https?:\/\//.test(e.src)?`<a href="${esc(e.src)}" target="_blank" rel="noopener">${esc(e.src)}</a>`:`<span class="help">${esc(e.src)}</span>`):''}<div class="help">${hostOf(e.src)?kindChip(e.src,e.kind)+' · ':''}${esc(STAGES[e.stage]?.ko||'')} · ${hhmm(e.t)}</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="chip" style="color:${LV[e.level].c}">${e.level}</span>${e.by==='ai-cross'?`<span class="chip aix" title="${esc(e.verify?.reason||'')}">AI 교차검증</span><button class="btn sm" data-okev="${esc(e.id)}">내가 확인함</button>`:''}<button class="btn sm ghost" data-delev="${esc(e.id)}" aria-label="${esc(e.id)} 삭제">삭제</button></div></div>`).join(''):'<div class="empty">'+(liaCanSearch()?"아직 등록된 근거가 없습니다. 회의 때 리아가 인터넷에서 자료를 찾고, 세오가 확인한 것만 여기에 들어와요. 대표님이 직접 아는 사실은 아래에서 추가해 주세요.":"아직 등록된 근거가 없습니다. 지금은 리아가 인터넷 검색을 못 해요. 노트북의 AI 작업실에서 회의하거나, 업무 보드의 ‘대표 확인 필요’ 요청을 직접 확인해 아래에서 등록해 주세요.")+'</div>';
 }
 function gateHTML(p){
   const c=l=>p.evidence.filter(e=>e.level===l).length,strong=c('OBSERVED')+c('BEHAVIORAL')+c('PAID');
@@ -724,12 +742,12 @@ function renderAppr(){
   const scHTML=scPend.slice().reverse().map(x=>{const v=VK[x.verdict]||VK.unclear;return `<div class="ap" style="border-color:var(--e-obs)"><h4>새 프로젝트 후보 · ${esc(x.title)} <span class="chip" style="color:${v[1]}">세오: ${v[0]}</span></h4>
     <p><b>무엇이 바뀌었나</b> ${esc(x.change)}</p>${x.who?`<p><b>누가</b> ${esc(x.who)}</p>`:''}${x.pain?`<p><b>새 불편·기회</b> ${esc(x.pain)}</p>`:''}${x.why_now?`<p><b>왜 지금</b> ${esc(x.why_now)}</p>`:''}
     ${x.reason?`<p class="help">세오 의견: ${esc(x.reason)}</p>`:''}
-    ${x.evidence.length?x.evidence.map(e=>`<p class="help">[${esc(e.level)}] ${esc(e.text)}${e.quote?` — “${esc(e.quote)}”`:''}<br><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(e.url)}</a></p>`).join(''):'<p class="help">출처 없음 — 웹 검색 없이 AI가 추론한 후보예요.</p>'}
+    ${x.evidence.length?x.evidence.map(e=>`<p class="help">${kindChip(e.url,e.kind)} [${esc(e.level)}] ${esc(e.text)}${e.quote?` — “${esc(e.quote)}”`:''}<br><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(e.url)}</a></p>`).join(''):'<p class="help">출처 없음 — 웹 검색 없이 AI가 추론한 후보예요.</p>'}
     <p class="help">"이거 파보자"를 누르면 새 프로젝트가 만들어지고, 위 출처들은 그 프로젝트의 근거 후보로 옮겨져요(근거 등록은 따로 확인).</p>
     <div class="row"><button class="btn go" data-sc="${x.id}" data-v="ok">이거 파보자 (새 프로젝트 만들기)</button><button class="btn" data-sc="${x.id}" data-v="no">버리기</button></div></div>`}).join('');
   $('#apprList').innerHTML=scHTML+(p.approvals.length?p.approvals.slice().reverse().map(a=>{
     if(a.status!=='pending')return `<div class="ap done"><h4>${esc(a.title)}</h4><p>${esc(a.question)}</p>${a.type==='evidence'&&a.url?`<p><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(a.url)}</a></p>`:''}<p class="help">결정: <b>${esc(a.answer||a.status)}</b> · ${hhmm(a.t)}</p></div>`;
-    if(a.type==='evidence')return `<div class="ap"><h4>${esc(a.title)} <span class="help" style="display:inline">· ${esc((AG[a.by]||AG.researcher).nick)}가 웹에서 찾음</span></h4><p>${esc(a.question)}</p>${a.quote?`<p class="help">원문: “${esc(a.quote)}”</p>`:''}<p><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(a.url)}</a></p>${a.auto?`<p class="autonote ${a.auto.state==='checking'?'run':''}">🔎 자동 확인: ${esc(a.auto.note)}</p>`:''}<p class="help">링크를 열어 내용이 맞는지 확인해 주세요. AI가 찾은 자료는 대표님이 승인해야 근거로 인정돼요.</p><div class="row"><label class="sr" for="lv-${a.id}">근거 등급</label><select class="inp" id="lv-${a.id}" style="width:auto">${['OBSERVED','BEHAVIORAL','PAID'].map(l=>`<option value="${l}" ${a.level===l?'selected':''}>${l} ${LV[l].ko}</option>`).join('')}</select><button class="btn go" data-ap="${a.id}" data-v="ev_ok">맞아요, 근거로 등록</button><button class="btn" data-ap="${a.id}" data-v="ev_no">아니에요 (버리기)</button></div></div>`;
+    if(a.type==='evidence')return `<div class="ap"><h4>${esc(a.title)} <span class="help" style="display:inline">· ${esc((AG[a.by]||AG.researcher).nick)}가 웹에서 찾음</span></h4><p>${esc(a.question)}</p>${a.quote?`<p class="help">원문: “${esc(a.quote)}”</p>`:''}<p>${kindChip(a.url,a.kind)}<br><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(a.url)}</a></p>${a.auto?`<p class="autonote ${a.auto.state==='checking'?'run':''}">🔎 자동 확인: ${esc(a.auto.note)}</p>`:''}<p class="help">링크를 열어 내용이 맞는지 확인해 주세요. AI가 찾은 자료는 대표님이 승인해야 근거로 인정돼요.</p><div class="row"><label class="sr" for="lv-${a.id}">근거 등급</label><select class="inp" id="lv-${a.id}" style="width:auto">${['OBSERVED','BEHAVIORAL','PAID'].map(l=>`<option value="${l}" ${a.level===l?'selected':''}>${l} ${LV[l].ko}</option>`).join('')}</select><button class="btn go" data-ap="${a.id}" data-v="ev_ok">맞아요, 근거로 등록</button><button class="btn" data-ap="${a.id}" data-v="ev_no">아니에요 (버리기)</button></div></div>`;
     let btns='';
     if(a.type==='advance')btns=`<button class="btn go" data-ap="${a.id}" data-v="approve">${esc(a.okLabel||'승인')}</button><button class="btn" data-ap="${a.id}" data-v="reject">아직 아니다 (더 조사)</button>`;
     else if(a.type==='gohold')btns=`<button class="btn go" data-ap="${a.id}" data-v="GO">GO</button><button class="btn" data-ap="${a.id}" data-v="HOLD">HOLD</button><button class="btn" data-ap="${a.id}" data-v="KILL" style="color:var(--danger)">KILL</button>`;
@@ -1023,8 +1041,10 @@ const BASE_RULES=`너는 '1인 AI 사업 스튜디오(AI STUDIO)'의 직원이�
 - 대표는 개발자가 아닌 일반인이다. 쉬운 한국어로, 짧고 구체적으로 말해라.
 - 반드시 JSON 객체 하나만 출력한다. 코드블록이나 다른 설명을 붙이지 마라.`;
 const WEB_NO='- 너는 인터넷을 직접 볼 수 없다. 통계, 출처, URL, 인용, 사례를 지어내지 마라. 확인되지 않은 것은 모두 가설(INFERRED)이다.';
-const WEB_YES='- 너는 웹 검색과 웹페이지 열기를 쓸 수 있다. 직접 열어서 내용을 확인한 페이지만 출처로 쓴다. 검색 결과 제목만 보고 내용을 짐작하지 마라. URL, 통계, 인용을 절대 지어내지 마라. 네가 찾은 자료도 대표가 확인하기 전까지는 "근거 후보"일 뿐 근거 창고의 근거가 아니다.';
+const WEB_YES='- 너는 웹 검색과 웹페이지 열기를 쓸 수 있다. 직접 열어서 내용을 확인한 페이지만 출처로 쓴다 (X 글만 예외: 검색 결과에 실제로 보인 글). 검색 결과 제목만 보고 내용을 짐작하지 마라. URL, 통계, 인용을 절대 지어내지 마라. 네가 찾은 자료도 대표가 확인하기 전까지는 "근거 후보"일 뿐 근거 창고의 근거가 아니다.';
 const canSearch=(pid,agentId)=>agentId==='researcher'&&!!(PROVIDERS[pid]&&PROVIDERS[pid].search);
+// 레딧은 리아가 못 여는 곳이라 대표만 확인할 수 있음
+const onlyCeo=t=>/레딧|reddit/i.test(t.title||'');
 const liaCanSearch=()=>{const r=S.settings.roles.researcher;return !isDemo()&&canSearch(r,'researcher')&&hasKey(r)};
 function steps(p){
   const s=['orchestrator:brief','researcher','strategist'];
@@ -1035,10 +1055,10 @@ function steps(p){
 }
 function schemaFor(step,p,web){
   const cl='"claims":[{"text":"주장 한 문장","evidence_ids":["E1"]}]';
-  if(step==='researcher'&&web)return `{"say":"이번에 웹에서 확인한 것과 남은 가설 (4문장 이내)",${cl},"evidence_candidates":[{"text":"자료에서 확인된 사실 한 문장 (해석·과장 금지)","url":"직접 열어서 확인한 페이지 URL","quote":"그 페이지 원문에서 그대로 옮긴 짧은 문장 (60자 이내)","level":"OBSERVED|BEHAVIORAL|PAID"}],"research_requests":[{"query":"웹에서 확인하지 못해 사람이 직접 찾아볼 것","where":"어디서 확인할지"}],"stance":"agree|oppose|hold"}`;
+  if(step==='researcher'&&web)return `{"say":"이번에 웹에서 확인한 것과 남은 가설 (4문장 이내)",${cl},"evidence_candidates":[{"text":"자료에서 확인된 사실 한 문장 (외국 자료도 한국어로, 해석·과장 금지)","url":"직접 열어서 확인한 페이지 URL","quote":"그 페이지 원문에서 그대로 옮긴 짧은 문장 (번역하지 말고 원문 언어 그대로, 60자 이내)","level":"OBSERVED|BEHAVIORAL|PAID","kind":"news|community|review|stats|price|official|other"}],"research_requests":[{"query":"웹에서 확인하지 못해 사람이 직접 찾아볼 것","where":"어디서 확인할지"}],"stance":"agree|oppose|hold"}`;
   switch(step){
     case 'orchestrator:brief':return `{"say":"이번 회의 목표와 각자 할 일 (3문장 이내)","tasks":[{"agent":"researcher|strategist|builder|operator","title":"구체적인 업무 한 줄"}]}`;
-    case 'researcher':return `{"say":"지금까지 파악한 내용과 가설 (4문장 이내)",${cl},"research_requests":[{"query":"사람이 직접 찾아볼 검색어나 질문","where":"어디서 확인할지 (예: 네이버 카페, 앱스토어 리뷰, 정부 통계, 커뮤니티)"}],"stance":"agree|oppose|hold"}`;
+    case 'researcher':return `{"say":"지금까지 파악한 내용과 가설 (4문장 이내)",${cl},"research_requests":[{"query":"사람이 직접 찾아볼 검색어나 질문","where":"어디서 확인할지 (예: 레딧, X, 앱스토어 리뷰, 각국 통계, 커뮤니티)"}],"stance":"agree|oppose|hold"}`;
     case 'strategist':return `{"say":"비판적 검토. 어떤 주장이 근거 없는 추론인지 짚고, 진행 여부 의견 (4문장 이내)","stance":"agree|oppose|hold",${cl},"risks":["가장 큰 위험 한 줄"]}`;
     case 'builder':
       if(p.stage===3)return `{"say":"해결책 후보 비교 (4문장 이내)","solutions":[{"title":"해결책 이름","desc":"한 줄 설명","legacy_idea_id":"I3 또는 null"}],"stance":"agree|oppose|hold"}`;
@@ -1051,8 +1071,17 @@ function schemaFor(step,p,web){
     case 'operator':return `{"say":"회의록 3줄 요약 (줄바꿈으로 구분)","next":["다음에 할 일 한 줄"]}`;
   }
 }
+// 리아가 찾는 곳: 전 세계 기준, 뉴스에 쏠리지 않게 골고루
+const SOURCE_GUIDE=`[찾는 곳 — 전 세계 기준]
+- 특정 나라를 우선하지 말고 전 세계에서 찾아라. 영어 검색을 기본으로 하고, 주제에 맞으면 다른 언어로도 검색해라. 대표 조건에 특정 나라 시장이 적혀 있어도 자료는 전 세계에서 찾고, 어느 나라 이야기인지 text에 밝혀라.
+- 뉴스는 전체 자료의 절반을 넘기지 마라. 서로 다른 종류를 2가지 이상 섞어라: 커뮤니티 글(community), 사용 후기·앱 리뷰(review), 공공 통계·조사 보고서(stats), 유료 서비스 가격표(price), 정부·회사의 공식 발표(official), 뉴스(news).
+- 커뮤니티: GitHub 이슈·토론(github.com), 스레드(threads.com), X(x.com), Hacker News, Stack Overflow 등 전 세계 커뮤니티를 주제에 맞게 골라 최소 한 곳은 검색해라. 검색할 때 사이트를 지정하면 잘 나온다.
+- X는 글을 열 수 없는 경우가 많다. 열리지 않으면 검색 결과에 실제로 보인 글만 그대로 quote에 옮기고, 보이지 않은 내용은 짐작하지 마라. 대표가 직접 확인한다.
+- 레딧(reddit.com)은 네가 검색하거나 열 수 없다. 읽은 척하지 마라.
+- kind에는 그 자료의 종류를 적어라.`;
+const redditAsk=' 레딧에서 볼 만한 것이 있으면 research_requests에 영어 검색어와 서브레딧 이름을 where "레딧 r/이름"으로 1개만 남겨라.';
 function stepGuide(step,p,web){
-  if(step==='researcher'&&web)return `웹 검색으로 지금 단계에 필요한 실제 자료(사람들의 글, 후기, 기사, 통계, 가격표, 서비스 목록)를 찾아라. 한국 자료를 우선한다. 찾은 페이지는 직접 열어서 확인하고, 확인된 사실만 evidence_candidates에 2~4개 넣어라. 등급 기준: 사람들의 글·기사·통계=OBSERVED, 직접 우회 방법을 만들어 쓰거나 반복 행동을 보인 사례(엑셀 템플릿 공유, 대행 서비스 이용 등)=BEHAVIORAL, 실제로 돈을 낸 기록(유료 서비스 가격과 이용 후기 등)=PAID. 이미 근거 창고에 있는 것과 같은 자료는 다시 넣지 마라. 로그인이 필요한 곳(네이버 카페 등)처럼 확인 못 한 것은 research_requests로 남겨라.`;
+  if(step==='researcher'&&web)return `웹 검색으로 지금 단계에 필요한 실제 자료(사람들의 글, 후기, 기사, 통계, 가격표, 서비스 목록)를 찾아라. 찾은 페이지는 직접 열어서 확인하고, 확인된 사실만 evidence_candidates에 2~4개 넣어라. 등급 기준: 사람들의 글·기사·통계=OBSERVED, 직접 우회 방법을 만들어 쓰거나 반복 행동을 보인 사례(엑셀 템플릿 공유, 대행 서비스 이용 등)=BEHAVIORAL, 실제로 돈을 낸 기록(유료 서비스 가격과 이용 후기 등)=PAID. 이미 근거 창고에 있는 것과 같은 자료는 다시 넣지 마라. 로그인이 필요한 곳(네이버 카페 등)처럼 확인 못 한 것은 research_requests로 남겨라.${redditAsk}\n${SOURCE_GUIDE}\n[지금 근거 창고의 출처 종류] ${kindSummary(p.evidence)||'아직 없음'} — 적은 종류를 먼저 채워라.`;
   const map={
    'orchestrator:brief':'회의를 연다. 지금 단계의 목표에 맞게 오늘 회의 주제를 정하고 업무를 배정해라.',
    researcher:p.stage<=2?'관련 사람들의 행동 변화와 문제를 가설로 정리하고, 그것을 확인하려면 사람이 어디서 무엇을 찾아봐야 하는지 구체적 조사 요청을 2~4개 만들어라. 근거 창고에 근거가 있으면 E번호를 붙여 활용해라.':'지금 단계에 필요한 시장·고객 정보를 정리하고, 확인이 필요한 조사 요청을 만들어라.',
@@ -1136,7 +1165,7 @@ function addCandidate(c,p,agentId,pid){
   const url=String(c.url).trim(),text=String(c.text).slice(0,240);
   if(p.evidence.some(e=>e.src===url&&e.text===text)||p.approvals.some(a=>a.type==='evidence'&&a.url===url&&a.question===text))return false;
   const level=['OBSERVED','BEHAVIORAL','PAID'].includes(c.level)?c.level:'OBSERVED';
-  const ap={id:uid(),type:'evidence',status:'pending',t:Date.now(),stage:p.stage,title:`근거 후보 · ${level}`,question:text,url,quote:String(c.quote||'').slice(0,160),level,by:agentId,pid:pid||null};
+  const ap={id:uid(),type:'evidence',status:'pending',t:Date.now(),stage:p.stage,title:`근거 후보 · ${level}`,question:text,url,quote:String(c.quote||'').slice(0,160),level,kind:srcKind(url,c.kind),by:agentId,pid:pid||null};
   p.approvals.push(ap);renderAppr();queueVerify(ap,p);return true;
 }
 /* ============ 근거 후보 자동 교차검증 ============
@@ -1164,6 +1193,7 @@ const VERIFY_SYS=`너는 '1인 AI 사업 스튜디오'의 팩트체커다. 다�
 - 아래 [페이지 내용]에 실제로 적힌 것만 기준으로 판단한다. 네가 알고 있는 지식이나 추측으로 보충하지 마라.
 - supported: 주장의 핵심 사실이 페이지에 분명히 적혀 있다 (숫자·대상·시점이 다르면 supported가 아니다).
 - unsupported: 페이지 내용과 주장이 다르거나, 페이지가 이 주제와 관계없다.
+- 주장은 한국어, 페이지는 외국어일 수 있다. 언어가 달라도 뜻이 같으면 같은 내용으로 본다.
 - unclear: 일부만 맞거나, 과장됐거나, 페이지 내용만으로는 판단하기 어렵다.
 - 반드시 JSON 객체 하나만 출력한다: {"verdict":"supported|unsupported|unclear","reason":"쉬운 한국어 한 문장"}`;
 async function verifyAsk(excludePid,user){
@@ -1178,6 +1208,7 @@ async function verifyCandidate(a,p){
   const finder=a.pid||S.settings.roles.researcher;
   const keep=note=>{a.auto={state:'human',note,t:Date.now()}};
   const drop=note=>{a.status='done';a.t=Date.now();a.answer='자동 버림 — '+note;a.auto={state:'dropped',note,t:Date.now()};sysMsg(`세오가 근거 후보 하나를 버렸어요: ${note}`)};
+  if(isHost(hostOf(a.url),'x.com','twitter.com','threads.com','threads.net','reddit.com'))return keep('X·스레드·레딧 글은 자동으로 내용을 확인할 수 없어요 — 링크를 눌러 직접 확인해 주세요');
   a.auto={state:'checking',note:'링크를 여는 중…'};renderAppr();
   let pg;try{pg=await fetch('/local/page?url='+encodeURIComponent(a.url),{headers:{'x-studio':'1'}}).then(r=>r.json())}catch(e){return keep('링크 확인 기능에 연결하지 못했어요 — 직접 확인해 주세요')}
   if(a.status!=='pending')return;
@@ -1195,7 +1226,7 @@ async function verifyCandidate(a,p){
   if(v==='unsupported')return drop(`${who} 판단: ${why}`);
   if(v!=='supported'||qFound!==true)return keep(`${who} 판단: ${v==='supported'?'뒷받침함 — 하지만 인용문이 없어 기계 확인을 못 했어요':why} — 직접 확인해 주세요`);
   const n=p.evidence.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0)+1;
-  p.evidence.push({id:'E'+n,text:a.question,src:a.url,level:a.level,stage:a.stage??p.stage,t:Date.now(),by:'ai-cross',verify:{finder,checker:r.pid,model:r.model,reason:why,quote:a.quote}});
+  p.evidence.push({id:'E'+n,text:a.question,src:a.url,kind:a.kind,level:a.level,stage:a.stage??p.stage,t:Date.now(),by:'ai-cross',verify:{finder,checker:r.pid,model:r.model,reason:why,quote:a.quote}});
   a.status='done';a.t=Date.now();a.answer=`자동 등록: 근거 E${n} [${a.level}] · AI 교차검증`;a.auto={state:'registered',note:`인용문 확인 + ${who} 판단: ${why}`,t:Date.now()};
   sysMsg(`세오가 근거 후보를 교차검증해서 E${n} [${a.level}] 로 등록했어요 (AI 교차검증 — 대표 확인 전). ${why}`);say('strategist','E'+n+' 교차검증 통과!',8000);
 }
@@ -1286,9 +1317,9 @@ async function runRound(){
 }
 
 /* ============ 신호 탐색: 직원들이 새 아이디어(변화)를 직접 찾음 ============ */
-const SCOUT_SCHEMA_WEB=`{"say":"이번 탐색에서 찾은 변화 요약 (3문장 이내)","signals":[{"title":"프로젝트 이름으로 쓸 짧은 제목 (15자 이내)","change":"무엇이 바뀌었나: 기술·규제·가격·행동의 변화 한두 문장","who":"그 변화로 영향받는 사람","pain":"그 사람들에게 생긴 새 불편이나 기회 (가설이면 가설이라고)","why_now":"왜 지금인가","evidence":[{"text":"자료에서 확인된 사실 한 문장","url":"직접 열어서 확인한 URL","quote":"원문 짧은 인용 (60자 이내)","level":"OBSERVED|BEHAVIORAL|PAID"}]}]}`;
+const SCOUT_SCHEMA_WEB=`{"say":"이번 탐색에서 찾은 변화 요약 (3문장 이내)","signals":[{"title":"프로젝트 이름으로 쓸 짧은 제목 (15자 이내)","change":"무엇이 바뀌었나: 기술·규제·가격·행동의 변화 한두 문장","who":"그 변화로 영향받는 사람","pain":"그 사람들에게 생긴 새 불편이나 기회 (가설이면 가설이라고)","why_now":"왜 지금인가","evidence":[{"text":"자료에서 확인된 사실 한 문장 (외국 자료도 한국어로)","url":"직접 열어서 확인한 URL","quote":"원문 짧은 인용 (번역하지 말고 원문 언어 그대로, 60자 이내)","level":"OBSERVED|BEHAVIORAL|PAID","kind":"news|community|review|stats|price|official|other"}]}]}`;
 const SCOUT_SCHEMA_NOWEB=`{"say":"탐색 요약 (3문장 이내)","signals":[{"title":"짧은 제목 (15자 이내)","change":"무엇이 바뀌었나 (가설)","who":"영향받는 사람","pain":"새 불편이나 기회 (가설)","why_now":"왜 지금인가 (가설)","evidence":[]}]}`;
-const SCOUT_GUIDE_WEB='1단계 "신호 관찰"을 처음부터 한다. 웹 검색으로 최근 6개월 안의 변화를 찾아라: 새 기술 출시, 규제·정책 변화, 가격 변화, 플랫폼 정책 변화, 사람들의 새로운 불만이나 우회 행동. 한국 자료를 우선한다. 해결책이나 사업 아이디어를 먼저 말하지 말고, "변화"와 "그 변화로 생긴 새 불편"을 찾는다. 대표 조건(혼자 운영 등)에 맞을 만한 것 위주로 서로 다른 분야에서 3~5개를 고르고, 각각 직접 열어서 확인한 자료를 1~2개씩 evidence에 넣어라. 이미 본 주제는 다시 내지 마라.';
+const SCOUT_GUIDE_WEB='1단계 "신호 관찰"을 처음부터 한다. 웹 검색으로 최근 6개월 안의 변화를 찾아라: 새 기술 출시, 규제·정책 변화, 가격 변화, 플랫폼 정책 변화, 사람들의 새로운 불만이나 우회 행동. 해결책이나 사업 아이디어를 먼저 말하지 말고, "변화"와 "그 변화로 생긴 새 불편"을 찾는다. 대표 조건(혼자 운영 등)에 맞을 만한 것 위주로 서로 다른 분야에서 3~5개를 고르고, 각각 직접 열어서 확인한 자료를 1~2개씩 evidence에 넣어라. 이미 본 주제는 다시 내지 마라.\n'+SOURCE_GUIDE;
 const SCOUT_GUIDE_NOWEB='1단계 "신호 관찰"을 처음부터 한다. 너는 웹을 볼 수 없으니, 네가 알고 있는 최근 변화 중 대표 조건에 맞을 만한 것을 서로 다른 분야에서 3~4개 가설로 제안해라. URL이나 통계를 지어내지 말고 evidence는 빈 배열로 둔다. 이미 본 주제는 다시 내지 마라.';
 const SCOUT_SEO_SCHEMA=`{"say":"전체 검토 의견 (3문장 이내)","verdicts":[{"n":1,"verdict":"promising|fad|unclear","reason":"그렇게 본 이유 한 문장 (근거가 약하면 약하다고)"}]}`;
 const SCOUT_SEO_GUIDE='리아가 찾은 변화 신호들을 하나씩 엄격하게 검토해라. promising=지속될 변화이고 대표 조건(혼자 운영, 적은 비용)으로 파고들 만함, fad=일시적 유행이거나 대기업만 할 수 있거나 이미 포화, unclear=판단할 자료가 부족함. 출처가 기사 한 건뿐이거나 업체 홍보글이면 근거가 약하다고 말해라. 이것은 사업 승인이 아니라 "더 조사할 가치가 있나"만 판단하는 것이다. 여기 나온 출처는 아직 근거 창고에 등록되지 않은 후보이므로 E번호를 붙이지 말고 "출처 1-a"처럼 불러라.';
@@ -1312,7 +1343,7 @@ async function runScout(){
       meta={provider:PROVIDERS[r.pid].name,model:r.model};if(canSearch(r.pid,'researcher'))meta.web=r.searches||0;else(out.signals||[]).forEach(s=>s.evidence=[]);
     }
     const sig=(Array.isArray(out.signals)?out.signals:[]).filter(s=>s&&s.title&&s.change).slice(0,5).map(s=>({title:String(s.title).slice(0,40),change:String(s.change).slice(0,300),who:String(s.who||'').slice(0,120),pain:String(s.pain||'').slice(0,240),why_now:String(s.why_now||'').slice(0,200),
-      evidence:(Array.isArray(s.evidence)?s.evidence:[]).filter(e=>e&&e.text&&/^https?:\/\/\S+$/.test(String(e.url||'').trim())).slice(0,3).map(e=>({text:String(e.text).slice(0,240),url:String(e.url).trim(),quote:String(e.quote||'').slice(0,160),level:['OBSERVED','BEHAVIORAL','PAID'].includes(e.level)?e.level:'OBSERVED'}))}));
+      evidence:(Array.isArray(s.evidence)?s.evidence:[]).filter(e=>e&&e.text&&/^https?:\/\/\S+$/.test(String(e.url||'').trim())).slice(0,3).map(e=>({text:String(e.text).slice(0,240),url:String(e.url).trim(),quote:String(e.quote||'').slice(0,160),level:['OBSERVED','BEHAVIORAL','PAID'].includes(e.level)?e.level:'OBSERVED',kind:srcKind(String(e.url).trim(),e.kind)}))}));
     ra.state='talk';
     p.log.push({id:uid(),kind:'msg',agent:'researcher',text:String(out.say||`새로운 변화 ${sig.length}개를 찾았어요.`).slice(0,1200),t:Date.now(),...meta,
       extra:sig.map((s,i)=>`신호 ${i+1}. ${s.title} — ${s.change}${s.evidence.length?` (출처 ${s.evidence.length}건)`:' (출처 없음 · 추론)'}`).join('\n')});
@@ -1408,7 +1439,7 @@ function openTask(id){const p=proj(),t=p.tasks.find(x=>x.id===id);if(!t)return;c
   const mover=t.by==='ai'?'오비서 (회의 정리)':t.by==='ceo'?'대표님':'';
   const shown=src&&p.log.slice(-200).includes(src);
   $('#taskBody').innerHTML=`<p style="margin:0 0 12px;font-size:16px"><b>${esc(t.title)}</b></p>
-    <dl class="tdl"><dt>담당</dt><dd>${esc(a.nick)} (${esc(a.ko)})</dd><dt>상태</dt><dd>${ST[t.status]||t.status}${t.human&&t.status!=='done'?(liaCanSearch()?' · 리아 조사 예정':' · 대표 확인 필요'):''}</dd>
+    <dl class="tdl"><dt>담당</dt><dd>${esc(a.nick)} (${esc(a.ko)})</dd><dt>상태</dt><dd>${ST[t.status]||t.status}${t.human&&t.status!=='done'?(liaCanSearch()&&!onlyCeo(t)?' · 리아 조사 예정':' · 대표 확인 필요'):''}</dd>
     <dt>단계</dt><dd>${STAGES[t.stage]?esc(STAGES[t.stage].ko):'-'}</dd><dt>만든 때</dt><dd>${fmt(t.made||(src&&src.t)||t.t)}${t.round?` · ${t.round}번째 회의`:''}</dd>
     ${mover?`<dt>마지막으로 옮김</dt><dd>${mover} · ${fmt(t.t)}</dd>`:''}</dl>
     ${src?`<p class="help" style="margin:0 0 6px">이 업무가 나온 발언 — ${esc(sa.nick)} (${esc(sa.ko)})</p><div class="tquote" style="--c:${sa.c}">${esc(src.text)}${src.extra?'\n\n'+esc(src.extra):''}</div>`:'<p class="help">이 업무가 나온 발언을 찾지 못했어요 (오래된 업무예요).</p>'}
@@ -1439,7 +1470,7 @@ $('#apprList').addEventListener('click',e=>{
   if(a.type==='evidence'){
     a.status='done';a.t=Date.now();
     if(v==='ev_ok'){const lv=($('#lv-'+a.id)||{}).value||a.level;const n=p.evidence.reduce((m,x)=>Math.max(m,+x.id.slice(1)||0),0)+1;
-      p.evidence.push({id:'E'+n,text:a.question,src:a.url,level:lv,stage:p.stage,t:Date.now(),by:'ai-checked'});a.answer=`근거 E${n} [${lv}] 로 등록`;
+      p.evidence.push({id:'E'+n,text:a.question,src:a.url,kind:a.kind,level:lv,stage:p.stage,t:Date.now(),by:'ai-checked'});a.answer=`근거 E${n} [${lv}] 로 등록`;
       sysMsg(`대표가 리아의 근거 후보를 확인하고 E${n} [${lv}] 로 등록했습니다`);say('strategist','새 근거 E'+n+' 확인!')}
     else{a.answer='버림';sysMsg('대표가 근거 후보 하나를 버렸습니다')}
     save();renderAll();return}
@@ -1479,7 +1510,7 @@ $('#ideaQ').addEventListener('input',renderIdeas);
 document.addEventListener('click',e=>{const pop=$('#evPop'),b=e.target.closest('.evref[data-ev]');
   if(b){const x=(proj().evidence||[]).find(v=>v.id===b.dataset.ev);if(!x)return;
     const L=LV[x.level]||{c:'inherit'};
-    pop.innerHTML=`<h4>${esc(x.id)} <span class="chip" style="color:${L.c}">${esc(x.level)}</span>${x.by==='ai-cross'?'<span class="chip">AI 교차검증</span>':x.by==='ceo-checked'?'<span class="chip">대표 확인</span>':''}</h4><p style="margin:0">${esc(x.text)}</p>${x.src?(/^https?:\/\//.test(x.src)?`<p style="margin:6px 0 0"><a href="${esc(x.src)}" target="_blank" rel="noopener noreferrer">${esc(x.src)}</a></p>`:`<p class="help" style="margin:6px 0 0">${esc(x.src)}</p>`):''}<div class="row"><button class="btn sm" data-evgo="1">근거 창고에서 보기</button><button class="btn sm" data-evx="1">닫기</button></div>`;
+    pop.innerHTML=`<h4>${esc(x.id)} <span class="chip" style="color:${L.c}">${esc(x.level)}</span>${x.by==='ai-cross'?'<span class="chip">AI 교차검증</span>':x.by==='ceo-checked'?'<span class="chip">대표 확인</span>':''}</h4><p style="margin:0">${esc(x.text)}</p>${hostOf(x.src)?`<p style="margin:6px 0 0">${kindChip(x.src,x.kind)}</p>`:''}${x.src?(/^https?:\/\//.test(x.src)?`<p style="margin:6px 0 0"><a href="${esc(x.src)}" target="_blank" rel="noopener noreferrer">${esc(x.src)}</a></p>`:`<p class="help" style="margin:6px 0 0">${esc(x.src)}</p>`):''}<div class="row"><button class="btn sm" data-evgo="1">근거 창고에서 보기</button><button class="btn sm" data-evx="1">닫기</button></div>`;
     pop.dataset.ev=x.id;pop.hidden=false;const r=b.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
     pop.style.left=Math.max(12,Math.min(innerWidth-pw-12,r.left))+'px';pop.style.top=(r.bottom+ph+12<innerHeight?r.bottom+6:Math.max(12,r.top-ph-6))+'px';
     pop.querySelector('[data-evx]').focus();return}
